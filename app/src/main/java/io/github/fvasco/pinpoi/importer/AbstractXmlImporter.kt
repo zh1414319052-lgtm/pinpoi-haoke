@@ -5,12 +5,15 @@ import io.github.fvasco.pinpoi.util.assertDebug
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 import org.xmlpull.v1.XmlPullParserFactory
+import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
-import java.util.*
+import java.io.InputStreamReader
+import java.nio.charset.CodingErrorAction
+import java.util.ArrayDeque
 
 /**
- * Base XML importer
+ * Base XML importer with resilient UTF-8 decoding for malformed upstream XML files (e.g. UNESCO KML).
  *
  * @author Francesco Vasco
  */
@@ -25,7 +28,16 @@ abstract class AbstractXmlImporter : AbstractImporter() {
     @Throws(IOException::class)
     override fun importImpl(inputStream: InputStream) {
         try {
-            parser.setInput(inputStream, null)
+            val buffered = if (inputStream.markSupported()) inputStream else BufferedInputStream(inputStream)
+            val charsetName = detectXmlEncoding(buffered)
+            val charset = runCatching { java.nio.charset.Charset.forName(charsetName) }
+                .getOrDefault(Charsets.UTF_8)
+            val decoder = charset.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPLACE)
+                .onUnmappableCharacter(CodingErrorAction.REPLACE)
+            val reader = InputStreamReader(buffered, decoder)
+
+            parser.setInput(reader)
             var eventType = parser.eventType
             tag = DOCUMENT_TAG
             handleStartTag()
@@ -58,6 +70,19 @@ abstract class AbstractXmlImporter : AbstractImporter() {
         } catch (e: XmlPullParserException) {
             throw IOException("Error reading XML file", e)
         }
+    }
+
+    private fun detectXmlEncoding(buffered: InputStream): String {
+        buffered.mark(512)
+        val probe = ByteArray(256)
+        val len = buffered.read(probe)
+        buffered.reset()
+        if (len <= 0) return "UTF-8"
+        if (len >= 2 && probe[0] == 0xFF.toByte() && probe[1] == 0xFE.toByte()) return "UTF-16LE"
+        if (len >= 2 && probe[0] == 0xFE.toByte() && probe[1] == 0xFF.toByte()) return "UTF-16BE"
+        val header = String(probe, 0, len, Charsets.ISO_8859_1)
+        val match = ENCODING_REGEX.find(header)
+        return match?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() } ?: "UTF-8"
     }
 
     /**
@@ -102,6 +127,8 @@ abstract class AbstractXmlImporter : AbstractImporter() {
 
     companion object {
         private const val DOCUMENT_TAG = "<XML>"
+        private val ENCODING_REGEX =
+            """<\?xml[^>]*encoding\s*=\s*["']([^"']+)["']""".toRegex(RegexOption.IGNORE_CASE)
 
         private val XML_PULL_PARSER_FACTORY: XmlPullParserFactory by lazy {
             XmlPullParserFactory.newInstance().apply {

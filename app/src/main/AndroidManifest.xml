@@ -2,15 +2,41 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     android:installLocation="auto">
 
-    <!-- import placemark -->
+    <!-- import placemark and optional map tiles -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- use gps to find location -->
+    <!-- use gps / network to find location -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <!-- osmdroid -->
+    <!-- osmdroid network state check -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- AdMob -->
-    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
+
+    <!-- Android 11+ package visibility for opening external maps and links -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="androidamap" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="baidumap" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="qqmap" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
+        </intent>
+    </queries>
 
     <!-- Some Chromebooks don't support touch. It's very important to explicitly have this. -->
     <uses-feature
@@ -18,20 +44,31 @@
         android:required="false" />
 
     <application
+        android:name=".PinPoiApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
-        android:theme="@style/Theme.AppCompat">
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
 
-        <meta-data
-            android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-9366320490821807~8006578643" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="true"
-            android:label="@string/title_activity_main">
+            android:label="@string/app_name"
+            android:theme="@style/AppTheme.Home"
+            android:windowSoftInputMode="adjustResize|stateHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -50,7 +87,7 @@
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:label="@string/title_placemark_list"
             android:parentActivityName=".MainActivity"
-            android:theme="@style/AppTheme.NoActionBar">
+            android:theme="@style/AppTheme">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="io.github.fvasco.pinpoi.MainActivity" />
@@ -60,27 +97,29 @@
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:label="@string/title_placemark_detail"
             android:parentActivityName=".PlacemarkListActivity"
-            android:theme="@style/AppTheme.NoActionBar">
+            android:theme="@style/AppTheme">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="io.github.fvasco.pinpoi.PlacemarkListActivity" />
         </activity>
         <activity
             android:name=".PlacemarkCollectionListActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="true"
             android:label="@string/title_placemarkcollection_list"
             android:parentActivityName=".MainActivity"
-            android:screenOrientation="locked"
-            android:theme="@style/AppTheme.NoActionBar">
+            android:theme="@style/AppTheme">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="io.github.fvasco.pinpoi.MainActivity" />
 
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="file" />
+                <data android:scheme="content" />
                 <data android:scheme="http" />
                 <data android:scheme="https" />
                 <data android:host="*" />
@@ -96,12 +135,13 @@
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="file" />
+                <data android:scheme="content" />
                 <data android:scheme="http" />
                 <data android:scheme="https" />
-                <data android:host="*" />
                 <data android:mimeType="application/vnd.google-earth.kml+xml" />
                 <data android:mimeType="application/csv" />
                 <data android:mimeType="application/geo+json" />
@@ -111,7 +151,6 @@
                 <data android:mimeType="application/vnd.google-earth.kmz" />
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="text/csv" />
-                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
         <activity
@@ -119,7 +158,7 @@
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:label="@string/title_placemarkcollection_detail"
             android:parentActivityName=".PlacemarkCollectionListActivity"
-            android:theme="@style/AppTheme.NoActionBar">
+            android:theme="@style/AppTheme">
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="io.github.fvasco.pinpoi.PlacemarkCollectionListActivity" />

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#EDF5FD</color>
+
+    <color name="pinpoi_primary">#5B9BFF</color>
+    <color name="pinpoi_primary_variant">#1A3561</color>
+    <color name="pinpoi_on_primary">#071426</color>
+    <color name="pinpoi_cta_bg">#1D5FD1</color>
+    <color name="pinpoi_cta_text">#FFFFFF</color>
+
+    <color name="pinpoi_secondary">#60A5FA</color>
+    <color name="pinpoi_secondary_variant">#2563EB</color>
+    <color name="pinpoi_on_secondary">#061529</color>
+
+    <color name="pinpoi_background">#0F141B</color>
+    <color name="pinpoi_surface">#18202B</color>
+    <color name="pinpoi_surface_subtle">#222C3A</color>
+    <color name="pinpoi_stroke">#313D4E</color>
+    <color name="pinpoi_divider">#283344</color>
+    <color name="pinpoi_sheet_handle">#475569</color>
+
+    <color name="pinpoi_text_primary">#F1F5F9</color>
+    <color name="pinpoi_text_secondary">#94A3B8</color>
+    <color name="pinpoi_icon_dark">#E2E8F0</color>
+
+    <color name="pinpoi_chip_bg">#1E2836</color>
+    <color name="pinpoi_chip_active_bg">#1B3258</color>
+    <color name="pinpoi_chip_active_stroke">#5B9BFF</color>
+    <color name="pinpoi_chip_active_text">#93C5FD</color>
+
+    <color name="pinpoi_fav_pill_bg">#3A2D14</color>
+    <color name="pinpoi_fav_pill_text">#FCD34D</color>
+    <color name="pinpoi_star_tint">#FBBF24</color>
+
+    <color name="pinpoi_badge_bg">#1B3258</color>
+    <color name="pinpoi_badge_text">#93C5FD</color>
+    <color name="pinpoi_empty_badge_bg">#232E3D</color>
+    <color name="pinpoi_empty_badge_text">#94A3B8</color>
+
+    <color name="pinpoi_update_accent">#5B9BFF</color>
+</resources>

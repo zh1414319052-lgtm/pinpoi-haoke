@@ -4,20 +4,29 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
+    android:background="@color/pinpoi_background"
     tools:context="io.github.fvasco.pinpoi.PlacemarkCollectionListActivity">
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/appBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:theme="@style/AppTheme.AppBarOverlay">
+        android:background="@color/pinpoi_surface"
+        android:theme="@style/AppTheme.AppBarOverlay"
+        app:elevation="0dp">
 
-        <androidx.appcompat.widget.Toolbar
+        <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            app:popupTheme="@style/AppTheme.PopupOverlay" />
+            app:popupTheme="@style/AppTheme.PopupOverlay"
+            app:subtitleTextColor="@color/pinpoi_text_secondary"
+            app:titleTextColor="@color/pinpoi_text_primary" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/pinpoi_divider" />
 
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -33,12 +42,15 @@
     </FrameLayout>
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/fabAddCollection"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
-        android:layout_margin="@dimen/fab_margin"
+        android:layout_margin="16dp"
+        android:contentDescription="@string/placemark_collection_name"
         android:onClick="createPlacemarkCollection"
-
-        app:srcCompat="@drawable/ic_add_white" />
+        app:backgroundTint="@color/pinpoi_cta_bg"
+        app:srcCompat="@drawable/ic_add_white"
+        app:tint="@color/pinpoi_cta_text" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

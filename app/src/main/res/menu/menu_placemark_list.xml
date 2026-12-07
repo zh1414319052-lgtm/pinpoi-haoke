@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_toggle_view"
+        android:icon="@drawable/ic_map_white"
+        android:title="@string/action_toggle_map"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_map_source"
+        android:icon="@drawable/ic_layers_white"
+        android:title="@string/action_map_source"
+        android:visible="false"
+        app:showAsAction="ifRoom" />
+</menu>

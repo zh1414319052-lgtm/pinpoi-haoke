@@ -10,17 +10,15 @@ import java.nio.charset.CodingErrorAction
 import java.util.regex.Pattern
 
 /**
- * Import ASCII/UTF-8 file in format
+ * Import ASCII/UTF-8 file in format:
+ *  * ASC: `latitude longitude "POI name"` (or lon lat with CSV_LON_LAT)
+ *  * CSV: `latitude, longitude, "POI name"`
  *
- *  * ASC: `longitude latitude "POI name"`
- *  * CSV: `longitude, latitude, "POI name"`
- *
-
  * @author Francesco Vasco
  */
 class TextImporter : AbstractImporter() {
 
-    private val buffer = ByteArray(4 * 1024)
+    private val buffer = ByteArray(8 * 1024)
 
     @Throws(IOException::class)
     private fun readLine(inputStream: InputStream): String? {
@@ -43,56 +41,60 @@ class TextImporter : AbstractImporter() {
         return if (b < 0 && pos == 0) null else toString(buffer, 0, pos)
     }
 
-
     @Throws(IOException::class)
     override fun importImpl(inputStream: InputStream) {
+        var firstLine = true
         var line: String? = readLine(inputStream)
         while (line != null) {
-            val matcher = LINE_PATTERN.matcher(line)
+            val cleaned = if (firstLine) {
+                firstLine = false
+                line.removePrefix("\uFEFF")
+            } else {
+                line
+            }
+            val matcher = LINE_PATTERN.matcher(cleaned)
             if (matcher.matches()) {
                 try {
                     val placemark = Placemark(
                         // remove double double-quotes
-                        name = matcher.group(7).replace("\"\"", "\""),
+                        name = matcher.group(7)!!.replace("\"\"", "\""),
                         coordinates = Coordinates(
-                            matcher.group(if (fileFormatFilter == FileFormatFilter.CSV_LON_LAT) 5 else 2)
+                            matcher.group(if (fileFormatFilter == FileFormatFilter.CSV_LON_LAT) 5 else 2)!!
                                 .toFloat(),
-                            matcher.group(if (fileFormatFilter == FileFormatFilter.CSV_LON_LAT) 2 else 5)
+                            matcher.group(if (fileFormatFilter == FileFormatFilter.CSV_LON_LAT) 2 else 5)!!
                                 .toFloat()
                         )
                     )
                     importPlacemark(placemark)
                 } catch (nfe: NumberFormatException) {
-                    Log.d(TextImporter::class.java.simpleName, "Skip line: $line", nfe)
+                    Log.d(TextImporter::class.java.simpleName, "Skip line: $cleaned", nfe)
                 }
-
             } else {
-                Log.d(TextImporter::class.java.simpleName, "Skip line: $line")
+                Log.d(TextImporter::class.java.simpleName, "Skip line: $cleaned")
             }
             line = readLine(inputStream)
         }
     }
 
     companion object {
-
         private val LINE_PATTERN =
-            Pattern.compile("\\s*(\"?)([+-]?\\d+\\.\\d+)\\s*\\1([,;\\s])\\s*(\"?)([+-]?\\d+\\.\\d+)\\4\\s*\\3\\s*(\"?)(.*)\\6\\s*")
-        private val UTF_8_DECODER = Charsets.UTF_8.newDecoder()
-        private val LATIN1_DECODER = Charsets.ISO_8859_1.newDecoder()
+            Pattern.compile("\\s*(\"?)([+-]?\\d+(?:\\.\\d+)?)\\s*\\1([,;\\t\\s])\\s*(\"?)([+-]?\\d+(?:\\.\\d+)?)\\4\\s*\\3\\s*(\"?)(.*)\\6\\s*")
 
-        init {
-            // fails on not mappable characters
-            UTF_8_DECODER.onUnmappableCharacter(CodingErrorAction.REPORT)
-        }
+        fun matchesLine(line: String): Boolean = LINE_PATTERN.matcher(line).matches()
 
         /**
-         * Decode text, if UTF-8 fails then use ISO-8859-1
+         * Decode text, if UTF-8 fails then use ISO-8859-1.
+         * Uses fresh decoders so concurrent imports never share mutable CharsetDecoder state.
          */
         fun toString(byteBuffer: ByteArray, start: Int, len: Int): String =
             try {
-                UTF_8_DECODER.decode(ByteBuffer.wrap(byteBuffer, start, len)).toString()
-            } catch (e: CharacterCodingException) {
-                LATIN1_DECODER.decode(ByteBuffer.wrap(byteBuffer, start, len)).toString()
+                val utf8Decoder = Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                utf8Decoder.decode(ByteBuffer.wrap(byteBuffer, start, len)).toString()
+            } catch (_: CharacterCodingException) {
+                Charsets.ISO_8859_1.newDecoder()
+                    .decode(ByteBuffer.wrap(byteBuffer, start, len)).toString()
             }
     }
 }

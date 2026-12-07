@@ -2,92 +2,98 @@ package io.github.fvasco.pinpoi
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.content.res.Configuration
 import android.os.Bundle
+import android.view.Menu
 import android.view.MenuItem
 import android.view.View
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.Toolbar
-import com.google.android.material.floatingactionbutton.FloatingActionButton
-import io.github.fvasco.pinpoi.dao.PlacemarkDao
+import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.core.graphics.drawable.DrawableCompat
 import io.github.fvasco.pinpoi.databinding.ActivityPlacemarkDetailBinding
+import io.github.fvasco.pinpoi.util.WindowInsetsHelper
 
 /**
- * An activity representing a single Placemark detail screen. This
- * activity is only used narrow width devices. On tablet-size devices,
- * item details are presented side-by-side with a list of items
- * in a [PlacemarkListActivity].
+ * Activity representing a single Placemark detail screen.
  */
-class PlacemarkDetailActivity : AppCompatActivity() {
+class PlacemarkDetailActivity : BaseActivity() {
 
     private lateinit var binding: ActivityPlacemarkDetailBinding
     private var placemarkId: Long = 0
-    private lateinit var fragment: PlacemarkDetailFragment
-    private lateinit var placemarkDao: PlacemarkDao
     private lateinit var preferences: SharedPreferences
+    private var starMenuItem: MenuItem? = null
 
-    /**
-     * Placemark id for swipe
-     */
-    private var placemarkIdArray: LongArray? = null
+    private val detailFragment: PlacemarkDetailFragment?
+        get() = supportFragmentManager.findFragmentById(R.id.placemarkDetailContainer) as? PlacemarkDetailFragment
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityPlacemarkDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        placemarkDao = PlacemarkDao(applicationContext)
-        placemarkDao.open()
-        val mapFab = findViewById<FloatingActionButton>(R.id.fabMap)
-        val toolbar = findViewById<Toolbar>(R.id.detailToolbar)
-        setSupportActionBar(toolbar)
+
+        setSupportActionBar(binding.detailToolbar)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        supportActionBar?.title = getString(R.string.title_placemark_detail)
+
+        WindowInsetsHelper.applyTopSystemBarPadding(binding.appBar)
+        WindowInsetsHelper.applyBottomSystemBarPadding(binding.placemarkDetailContainer)
+        WindowInsetsHelper.applyBottomSystemBarMargin(binding.fabMap)
 
         preferences = getPreferences(Context.MODE_PRIVATE)
-        placemarkId = intent.getLongExtra(
-            PlacemarkDetailFragment.ARG_PLACEMARK_ID,
-            preferences.getLong(PlacemarkDetailFragment.ARG_PLACEMARK_ID, 0)
-        )
-        preferences.edit().putLong(PlacemarkDetailFragment.ARG_PLACEMARK_ID, placemarkId).apply()
-        placemarkIdArray = intent.getLongArrayExtra(ARG_PLACEMARK_LIST_ID)
+        placemarkId = savedInstanceState?.getLong(PlacemarkDetailFragment.ARG_PLACEMARK_ID)
+            ?: intent.getLongExtra(
+                PlacemarkDetailFragment.ARG_PLACEMARK_ID,
+                preferences.getLong(PlacemarkDetailFragment.ARG_PLACEMARK_ID, 0)
+            )
+        preferences.edit { putLong(PlacemarkDetailFragment.ARG_PLACEMARK_ID, placemarkId) }
 
-        // Show the Up button in the action bar.
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-
-        // savedInstanceState is non-null when there is fragment state
-        // saved from previous configurations of this activity
-        // (e.g. when rotating the screen from portrait to landscape).
-        // In this case, the fragment will automatically be re-added
-        // to its container so we don't need to manually add it.
-        // For more information, see the Fragments API guide at:
-        //
-        // http://developer.android.com/guide/components/fragments.html
-        //
         if (savedInstanceState == null) {
-            // Create the detail fragment and add it to the activity
-            // using a fragment transaction.
-            val arguments = Bundle()
-            arguments.putLong(PlacemarkDetailFragment.ARG_PLACEMARK_ID, placemarkId)
-            fragment = PlacemarkDetailFragment()
-            fragment.arguments = arguments
-            supportFragmentManager.beginTransaction().add(R.id.placemarkDetailContainer, fragment)
+            val arguments = Bundle().apply {
+                putLong(PlacemarkDetailFragment.ARG_PLACEMARK_ID, placemarkId)
+            }
+            val fragment = PlacemarkDetailFragment().apply {
+                this.arguments = arguments
+            }
+            supportFragmentManager.beginTransaction()
+                .replace(R.id.placemarkDetailContainer, fragment)
                 .commit()
-        } else {
-            fragment = supportFragmentManager.fragments[0] as PlacemarkDetailFragment
         }
-        mapFab.setOnLongClickListener(fragment.longClickListener)
+
+        binding.fabMap.setOnLongClickListener { view ->
+            detailFragment?.onMapLongClick(view) ?: false
+        }
     }
 
-    override fun onStart() {
-        super.onStart()
-        resetStarFabIcon()
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_placemark_detail, menu)
+        tintMenuIcons(menu)
+        starMenuItem = menu.findItem(R.id.action_star)
+        refreshStarMenuIcon()
+        return true
     }
 
+    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        tintMenuIcons(menu)
+        starMenuItem = menu.findItem(R.id.action_star)
+        refreshStarMenuIcon()
+        return super.onPrepareOptionsMenu(menu)
+    }
 
-    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
-        super.onRestoreInstanceState(savedInstanceState)
-        placemarkId = savedInstanceState.getLong(
-            PlacemarkDetailFragment.ARG_PLACEMARK_ID,
-            preferences.getLong(PlacemarkDetailFragment.ARG_PLACEMARK_ID, 0)
+    fun refreshStarMenuIcon() {
+        val flagged = detailFragment?.isFlagged() == true
+        val item = starMenuItem ?: return
+        item.setIcon(
+            if (flagged) R.drawable.ic_bookmark_white
+            else R.drawable.ic_bookmark_border_white
         )
+        val tintColor = ContextCompat.getColor(
+            this,
+            if (flagged) R.color.pinpoi_star_tint else R.color.pinpoi_text_primary
+        )
+        item.icon?.let { raw ->
+            val wrapped = DrawableCompat.wrap(raw.mutate())
+            DrawableCompat.setTint(wrapped, tintColor)
+            item.icon = wrapped
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -95,46 +101,42 @@ class PlacemarkDetailActivity : AppCompatActivity() {
         outState.putLong(PlacemarkDetailFragment.ARG_PLACEMARK_ID, placemarkId)
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        placemarkDao.close()
-    }
-
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        resetStarFabIcon()
-    }
-
-    private fun resetStarFabIcon() {
-        fragment.resetStarFabIcon(binding.fabStar)
-    }
-
-    fun onStarClick(view: View) {
-        fragment.onStarClick(binding.fabStar)
-    }
-
     fun onMapClick(view: View) {
-        fragment.onMapClick(view)
-    }
-
-    fun onShareClick(view: View) {
-        fragment.onShareClick(view)
+        detailFragment?.onMapClick(view)
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        val id = item.itemId
-        if (id == android.R.id.home) {
-            // This ID represents the Home or Up button. In the case of this
-            // activity, the Up button is shown. For
-            // more details, see the Navigation pattern on Android Design:
-            //
-            // http://developer.android.com/design/patterns/navigation.html#up-vs-back
-            //
-            // navigateUpTo(Intent(this, PlacemarkListActivity::class.java))
-            finish()
-            return true
+        return when (item.itemId) {
+            android.R.id.home -> {
+                finish()
+                true
+            }
+
+            R.id.action_star -> {
+                detailFragment?.toggleFavourite()
+                refreshStarMenuIcon()
+                true
+            }
+
+            R.id.action_share -> {
+                detailFragment?.onShareClick(binding.root)
+                true
+            }
+
+            R.id.action_edit_poi -> {
+                detailFragment?.editCurrentPlacemark()
+                true
+            }
+
+            R.id.action_delete_poi -> {
+                detailFragment?.confirmDeleteCurrentPlacemark {
+                    finish()
+                }
+                true
+            }
+
+            else -> super.onOptionsItemSelected(item)
         }
-        return super.onOptionsItemSelected(item)
     }
 
     companion object {

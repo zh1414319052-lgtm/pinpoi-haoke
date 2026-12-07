@@ -1,24 +1,12 @@
 package io.github.fvasco.pinpoi.util
 
-import android.app.ActionBar.LayoutParams
+import android.content.ActivityNotFoundException
 import android.content.Context
-import android.graphics.Color
-import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
-import android.widget.TextView
-import com.google.android.gms.ads.AdListener
-import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.AdSize
-import com.google.android.gms.ads.AdView
-import com.google.android.gms.ads.MobileAds
-import com.google.android.gms.ads.RequestConfiguration
-import com.google.android.ump.ConsentInformation
-import com.google.android.ump.UserMessagingPlatform
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.util.Log
 import io.github.fvasco.pinpoi.R
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
 import java.net.URL
 import java.util.regex.Pattern
 
@@ -26,6 +14,9 @@ const val DEBUG = false
 
 private val HTML_PATTERN =
     Pattern.compile("<(\\w+)(\\s[^<>]*)?>.*<\\/\\1>|<\\w+(\\s[^<>]*)?/>", Pattern.DOTALL)
+
+private val COORDINATE_INPUT_REGEX =
+    """\s*(?:geo:(?://)?)?([+-]?\d+(?:\.\d+)?)(?:\s*[,，]\s*|\s+)([+-]?\d+(?:\.\d+)?)(?:\?.*)?\s*""".toRegex()
 
 /**
  * Check value and throw assertion error if false
@@ -46,7 +37,7 @@ fun CharSequence?.isHtml(): Boolean {
  * Check if text is a uri
  */
 fun CharSequence?.isUri(): Boolean {
-    return this?.matches("\\w{3,5}:/{1,3}\\w.+".toRegex()) ?: false
+    return this?.matches("\\w{3,10}:/{1,3}.+".toRegex()) ?: false
 }
 
 /**
@@ -61,60 +52,52 @@ fun append(text: CharSequence?, separator: CharSequence?, stringBuilder: StringB
     }
 }
 
-// Show a privacy options button if required.
-val ConsentInformation.isPrivacyOptionsRequired: Boolean
-    get() = privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+/**
+ * Parse coordinate text in decimal or integer form, supporting ASCII/Chinese commas and geo: URIs.
+ */
+fun parseCoordinatesText(raw: String): Pair<String, String>? {
+    val match = COORDINATE_INPUT_REGEX.matchEntire(raw.trim()) ?: return null
+    val lat = match.groupValues[1].toDoubleOrNull() ?: return null
+    val lon = match.groupValues[2].toDoubleOrNull() ?: return null
+    if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return null
+    return match.groupValues[1] to match.groupValues[2]
+}
 
-// Initialize the Google Mobile Ads SDK on a background thread.
-fun Context.initAdMob(adViewContainer: ViewGroup, adUnitId: String, adSize: AdSize) {
-    if (DEBUG) {
-        val testDeviceIds = listOf("33BE2250B43518CCDA7DE426D04EE231")
-        val configuration = RequestConfiguration.Builder().setTestDeviceIds(testDeviceIds).build()
-        MobileAds.setRequestConfiguration(configuration)
-    }
-
-    val consentInformation: ConsentInformation =
-        UserMessagingPlatform.getConsentInformation(this)
-    if (!consentInformation.canRequestAds()) return
-
-    // Create a new ad view.
-    val adView = AdView(this)
-    adView.adUnitId =
-        if (DEBUG) "ca-app-pub-3940256099942544/9214589741"
-        else adUnitId
-    adView.setAdSize(adSize)
-
-    // create hidden "Advertising" text
-    val advertisingText = TextView(this)
-    advertisingText.text = getString(R.string.advertising)
-    advertisingText.visibility = View.GONE
-    advertisingText.setTextColor(Color.BLACK)
-    advertisingText.setBackgroundColor(Color.WHITE)
-
-    // create the adview container
-    val frameLayout = FrameLayout(this)
-    frameLayout.setBackgroundColor(Color.WHITE)
-    frameLayout.layoutParams =
-        ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-    frameLayout.addView(adView)
-
-    // Replace ad container with new ad view.
-    adViewContainer.removeAllViews()
-    adViewContainer.addView(advertisingText)
-    adViewContainer.addView(frameLayout)
-
-    // show text when advertising starts
-    adView.adListener = object : AdListener() {
-        override fun onAdLoaded() {
-            advertisingText.visibility = View.VISIBLE
+/**
+ * Resolve a user-visible file name for a content:// or file:// URI.
+ */
+fun Context.resolveDisplayName(uri: Uri): String? {
+    if (uri.scheme.equals("content", ignoreCase = true)) {
+        runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (idx >= 0) {
+                            val name = cursor.getString(idx)
+                            if (!name.isNullOrBlank()) return name
+                        }
+                    }
+                }
         }
     }
+    val segment = uri.lastPathSegment ?: return null
+    return segment.substringAfterLast('/').substringAfterLast(':').takeIf { it.isNotBlank() }
+}
 
-    // Start loading the ad in the background.
-    val adRequest = AdRequest.Builder().build()
-    adView.loadAd(adRequest)
-    GlobalScope.launch(Dispatchers.IO) {
-        MobileAds.initialize(this@initAdMob) {}
+/**
+ * Open a URL in the system default external browser with graceful fallback messaging.
+ */
+fun Context.openExternalUrl(url: String) {
+    try {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        Log.w("PinPoi", "No browser found for $url", e)
+        showLongToast(R.string.error_open_browser, this)
+    } catch (e: Exception) {
+        Log.w("PinPoi", "Cannot open $url", e)
+        showLongToast(R.string.error_open_browser, this)
     }
 }
 
@@ -122,10 +105,11 @@ fun Context.initAdMob(adViewContainer: ViewGroup, adUnitId: String, adSize: AdSi
  * Create an usable URL
  */
 fun makeURL(url: String): URL {
+    val trimmed = url.trim()
     val spec = when {
-        url.startsWith("/") -> "file://$url"
-        url.startsWith("http://") -> "https${url.substring(4)}"
-        else -> url
+        trimmed.startsWith("/") -> "file://$trimmed"
+        trimmed.startsWith("http://") -> "https${trimmed.substring(4)}"
+        else -> trimmed
     }
     return URL(spec)
 }

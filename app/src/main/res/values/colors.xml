@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Style B: Map-First Deep Ocean Blue & Crisp Minimalist White -->
+    <color name="ic_launcher_background">#EDF5FD</color>
+
+    <color name="pinpoi_primary">#0F52BA</color>
+    <color name="pinpoi_primary_variant">#0A3D8F</color>
+    <color name="pinpoi_on_primary">#FFFFFF</color>
+    <color name="pinpoi_cta_bg">#0F52BA</color>
+    <color name="pinpoi_cta_text">#FFFFFF</color>
+
+    <color name="pinpoi_secondary">#1E73E8</color>
+    <color name="pinpoi_secondary_variant">#1254B3</color>
+    <color name="pinpoi_on_secondary">#FFFFFF</color>
+
+    <color name="pinpoi_background">#F2F5F9</color>
+    <color name="pinpoi_surface">#FFFFFF</color>
+    <color name="pinpoi_surface_subtle">#F0F4F8</color>
+    <color name="pinpoi_stroke">#D5DFEA</color>
+    <color name="pinpoi_divider">#E5EBF2</color>
+    <color name="pinpoi_sheet_handle">#CBD5E1</color>
+
+    <color name="pinpoi_text_primary">#111827</color>
+    <color name="pinpoi_text_secondary">#5F6B7A</color>
+    <color name="pinpoi_icon_dark">#1F2937</color>
+
+    <color name="pinpoi_chip_bg">#FFFFFF</color>
+    <color name="pinpoi_chip_active_bg">#E8F0FE</color>
+    <color name="pinpoi_chip_active_stroke">#0F52BA</color>
+    <color name="pinpoi_chip_active_text">#0F52BA</color>
+
+    <color name="pinpoi_fav_pill_bg">#FBF0D9</color>
+    <color name="pinpoi_fav_pill_text">#9A6300</color>
+    <color name="pinpoi_star_tint">#B97808</color>
+
+    <color name="pinpoi_badge_bg">#E8F0FE</color>
+    <color name="pinpoi_badge_text">#0F52BA</color>
+    <color name="pinpoi_empty_badge_bg">#EFF3F8</color>
+    <color name="pinpoi_empty_badge_text">#5F6B7A</color>
+
+    <color name="pinpoi_update_accent">#0F52BA</color>
+</resources>

@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.fvasco.pinpoi.util.Coordinates
 import io.github.fvasco.pinpoi.util.makeURL
 import java.io.IOException
+import java.net.HttpURLConnection
 
 /**
  * KML importer
@@ -34,19 +35,32 @@ class KmlImporter : AbstractXmlImporter() {
         if (documentNamespace != namespace) return
 
         if (placemark == null) {
-            if ("href" == tag && checkCurrentPath("kml", "Document", "NetworkLink", "Url")) {
-                val href = text
-                Log.e(KmlImporter::class.java.simpleName, "NetworkLink href $href")
-                val connection = makeURL(href).openConnection()
-                connection.addRequestProperty(
-                    "Accept",
-                    FileFormatFilter.KML.validMimeTypes.joinToString(postfix = ", */*;q=0.1")
+            val isNetworkLinkHref = "href" == tag && (
+                checkCurrentPath("kml", "Document", "NetworkLink", "Url") ||
+                    checkCurrentPath("kml", "Document", "NetworkLink", "Link") ||
+                    checkCurrentPath("kml", "NetworkLink", "Url") ||
+                    checkCurrentPath("kml", "NetworkLink", "Link")
                 )
-                connection.connect()
-                connection.getInputStream().use { inputStream ->
-                    val delegateImporter = KmlImporter()
-                    delegateImporter.configureFrom(this)
-                    delegateImporter.importPlacemarks(inputStream)
+            if (isNetworkLinkHref) {
+                val href = text.trim()
+                if (href.isNotEmpty()) {
+                    Log.d(KmlImporter::class.java.simpleName, "NetworkLink href $href")
+                    val connection = makeURL(href).openConnection()
+                    connection.connectTimeout = 15_000
+                    connection.readTimeout = 30_000
+                    if (connection is HttpURLConnection) {
+                        connection.instanceFollowRedirects = true
+                    }
+                    connection.addRequestProperty(
+                        "Accept",
+                        FileFormatFilter.KML.validMimeTypes.joinToString(postfix = ", */*;q=0.1")
+                    )
+                    connection.connect()
+                    connection.getInputStream().use { inputStream ->
+                        val delegateImporter = KmlImporter()
+                        delegateImporter.configureFrom(this)
+                        delegateImporter.importPlacemarks(inputStream)
+                    }
                 }
             }
         } else {

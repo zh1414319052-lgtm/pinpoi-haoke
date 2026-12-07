@@ -21,9 +21,6 @@ import kotlin.math.roundToInt
  *
  * @author Francesco Vasco
  */
-/*
- * Save coordinate as int: coordinate*{@linkplain #COORDINATE_MULTIPLIER}
- */
 class PlacemarkDao(context: Context) : AbstractDao(context) {
 
     override fun createSqLiteOpenHelper(context: Context): SQLiteOpenHelper {
@@ -33,6 +30,43 @@ class PlacemarkDao(context: Context) : AbstractDao(context) {
     fun isEmpty(): Boolean =
         database!!.query("PLACEMARK", arrayOf("_ID"), null, null, null, null, null, "1")
             .use { cursor -> cursor.isAfterLast }
+
+    fun countByCollectionId(collectionId: Long): Int {
+        database!!.rawQuery(
+            "SELECT COUNT(*) FROM PLACEMARK WHERE collection_id=?",
+            arrayOf(collectionId.toString())
+        ).use { cursor ->
+            return if (cursor.moveToFirst()) cursor.getInt(0) else 0
+        }
+    }
+
+    fun countFavourites(): Int {
+        database!!.rawQuery(
+            "SELECT COUNT(*) FROM PLACEMARK p " +
+                "INNER JOIN PLACEMARK_ANNOTATION pa USING(latitude,longitude) " +
+                "WHERE pa.flag=1",
+            null
+        ).use { cursor ->
+            return if (cursor.moveToFirst()) cursor.getInt(0) else 0
+        }
+    }
+
+    fun findAllFavourites(): List<Placemark> {
+        database!!.rawQuery(
+            "SELECT p._ID,p.latitude,p.longitude,p.name,p.description,p.collection_id FROM PLACEMARK p " +
+                "INNER JOIN PLACEMARK_ANNOTATION pa USING(latitude,longitude) " +
+                "WHERE pa.flag=1 ORDER BY p.name",
+            null
+        ).use { cursor ->
+            val res = ArrayList<Placemark>()
+            cursor.moveToFirst()
+            while (!cursor.isAfterLast) {
+                res.add(cursorToPlacemark(cursor))
+                cursor.moveToNext()
+            }
+            return res
+        }
+    }
 
     fun findAllPlacemarkByCollectionId(collectionId: Long): List<Placemark> {
         database!!.query(
@@ -50,11 +84,8 @@ class PlacemarkDao(context: Context) : AbstractDao(context) {
     }
 
     /**
-     * Search [Placemark] near location
-     *
-     * @param coordinates   the center of search
-     * @param range         radius of search, in meters
-     * @param collectionIds collection id filter
+     * Search [Placemark] near location within [range] meters.
+     * Matches both placemark name and personal note when [nameFilter] is provided.
      */
     fun findAllPlacemarkNear(
         coordinates: Coordinates,
@@ -66,13 +97,10 @@ class PlacemarkDao(context: Context) : AbstractDao(context) {
         require(collectionIds.isNotEmpty()) { "collection empty" }
         require(range > 0) { "range not valid $range" }
 
-
-        // sql clause
-        // collection ids
         val sql = StringBuilder(
             "SELECT p._ID,p.latitude,p.longitude,p.name,pa.flag,pa.note,collection_id FROM PLACEMARK p" +
-                    " LEFT OUTER JOIN PLACEMARK_ANNOTATION pa USING(latitude,longitude)" +
-                    " WHERE p.collection_id in ("
+                " LEFT OUTER JOIN PLACEMARK_ANNOTATION pa USING(latitude,longitude)" +
+                " WHERE p.collection_id in ("
         )
         val whereArgs = ArrayList<String>()
         val iterator = collectionIds.iterator()
@@ -88,8 +116,10 @@ class PlacemarkDao(context: Context) : AbstractDao(context) {
         }
 
         if (!nameFilter.isNullOrBlank()) {
-            sql.append(" AND instr(upper(name),?)>0")
-            whereArgs.add(nameFilter.uppercase())
+            val upper = nameFilter.trim().uppercase()
+            sql.append(" AND (instr(upper(p.name),?)>0 OR instr(upper(ifnull(pa.note,'')),?)>0)")
+            whereArgs.add(upper)
+            whereArgs.add(upper)
         }
 
         val locationComparator = PlacemarkDistanceComparator(coordinates)
@@ -101,11 +131,9 @@ class PlacemarkDao(context: Context) : AbstractDao(context) {
                 val p = cursorToPlacemarkSearchResult(cursor)
                 if (coordinates.distanceTo(p.coordinates) <= maxDistance) {
                     res.add(p)
-                    // ensure size limit, discard the most distant
                     if (res.size > MAX_NEAR_RESULT) {
                         val placemarkToDiscard = res.last()
                         res.remove(placemarkToDiscard)
-                        // update search range to search closer
                         maxDistance = coordinates.distanceTo(res.last().coordinates).toDouble()
                     }
                 }
@@ -113,6 +141,67 @@ class PlacemarkDao(context: Context) : AbstractDao(context) {
             }
         }
         return res
+    }
+
+    /**
+     * Global search across all distances (ignoring radius cap), ordered by distance when
+     * [referenceCoordinates] is valid or alphabetically otherwise.
+     */
+    fun findAllPlacemarksGlobal(
+        referenceCoordinates: Coordinates?,
+        collectionIds: Collection<Long>,
+        nameFilter: String? = null,
+        onlyFavourite: Boolean = false
+    ): List<PlacemarkSearchResult> {
+        if (collectionIds.isEmpty()) return emptyList()
+
+        val sql = StringBuilder(
+            "SELECT p._ID,p.latitude,p.longitude,p.name,pa.flag,pa.note,p.collection_id FROM PLACEMARK p" +
+                " LEFT OUTER JOIN PLACEMARK_ANNOTATION pa USING(latitude,longitude)" +
+                " WHERE p.collection_id in ("
+        )
+        val whereArgs = ArrayList<String>()
+        val iterator = collectionIds.iterator()
+        sql.append(iterator.next().toString())
+        while (iterator.hasNext()) {
+            sql.append(',').append(iterator.next().toString())
+        }
+        sql.append(')')
+
+        if (onlyFavourite) {
+            sql.append(" AND pa.flag=1")
+        }
+
+        if (!nameFilter.isNullOrBlank()) {
+            val upper = nameFilter.trim().uppercase()
+            sql.append(" AND (instr(upper(p.name),?)>0 OR instr(upper(ifnull(pa.note,'')),?)>0)")
+            whereArgs.add(upper)
+            whereArgs.add(upper)
+        }
+
+        val hasValidRef = referenceCoordinates != null &&
+            !referenceCoordinates.latitude.isNaN() &&
+            !referenceCoordinates.longitude.isNaN()
+
+        if (!hasValidRef) {
+            sql.append(" ORDER BY p.name LIMIT ").append(MAX_GLOBAL_RESULT)
+        }
+
+        val results = ArrayList<PlacemarkSearchResult>()
+        database!!.rawQuery(sql.toString(), whereArgs.toTypedArray()).use { cursor ->
+            cursor.moveToFirst()
+            while (!cursor.isAfterLast) {
+                results.add(cursorToPlacemarkSearchResult(cursor))
+                cursor.moveToNext()
+            }
+        }
+
+        return if (hasValidRef) {
+            results.sortedWith(PlacemarkDistanceComparator(referenceCoordinates!!))
+                .take(MAX_GLOBAL_RESULT)
+        } else {
+            results
+        }
     }
 
     fun getPlacemark(id: Long): Placemark? {
@@ -126,11 +215,6 @@ class PlacemarkDao(context: Context) : AbstractDao(context) {
         }
     }
 
-    /**
-     * Get annotation for a placemark
-
-     * @return annotaion for a placemark
-     */
     fun loadPlacemarkAnnotation(placemark: PlacemarkBase): PlacemarkAnnotation {
         val latitude = placemark.coordinates.latitude
         val longitude = placemark.coordinates.longitude
@@ -178,6 +262,54 @@ class PlacemarkDao(context: Context) : AbstractDao(context) {
             placemarkToContentValues(p), conflictAlgorithm
         )
         return id > 0
+    }
+
+    fun insertAndReturnId(
+        p: Placemark,
+        conflictAlgorithm: Int = SQLiteDatabase.CONFLICT_IGNORE
+    ): Long {
+        return database!!.insertWithOnConflict(
+            "PLACEMARK", null,
+            placemarkToContentValues(p), conflictAlgorithm
+        )
+    }
+
+    /**
+     * Update an existing placemark's name, description, and coordinates.
+     * Preserves any existing favourite/note annotation if the coordinates change.
+     */
+    fun updatePlacemark(p: Placemark): Int {
+        val existing = getPlacemark(p.id) ?: return 0
+        val oldLatInt = coordinateToInt(existing.coordinates.latitude)
+        val oldLonInt = coordinateToInt(existing.coordinates.longitude)
+        val newLatInt = coordinateToInt(p.coordinates.latitude)
+        val newLonInt = coordinateToInt(p.coordinates.longitude)
+        val oldAnnotation = if (oldLatInt != newLatInt || oldLonInt != newLonInt) {
+            loadPlacemarkAnnotation(existing)
+        } else {
+            null
+        }
+
+        val updated = database!!.updateWithOnConflict(
+            "PLACEMARK",
+            placemarkToContentValues(p),
+            "_ID=?",
+            arrayOf(p.id.toString()),
+            SQLiteDatabase.CONFLICT_IGNORE
+        )
+        if (updated > 0 && oldAnnotation != null && (oldAnnotation.flagged || oldAnnotation.note.isNotBlank())) {
+            val migrated = PlacemarkAnnotation(
+                coordinates = p.coordinates,
+                note = oldAnnotation.note,
+                flagged = oldAnnotation.flagged
+            )
+            update(migrated)
+        }
+        return updated
+    }
+
+    fun deletePlacemarkById(id: Long): Int {
+        return database!!.delete("PLACEMARK", "_ID=?", arrayOf(id.toString()))
     }
 
     fun deleteByCollectionId(collectionId: Long) {
@@ -232,7 +364,6 @@ class PlacemarkDao(context: Context) : AbstractDao(context) {
 
     private fun cursorToPlacemarkAnnotation(cursor: Cursor) =
         PlacemarkAnnotation(
-            // column 0 is id (ignored)
             coordinates = Coordinates(
                 coordinateToFloat(cursor.getInt(1)),
                 coordinateToFloat(cursor.getInt(2))
@@ -243,48 +374,26 @@ class PlacemarkDao(context: Context) : AbstractDao(context) {
 
     companion object {
 
-        /**
-         * Max result for [findAllPlacemarkNear]
-         */
         private const val MAX_NEAR_RESULT = 300
-
-        // 2^20
+        private const val MAX_GLOBAL_RESULT = 500
         private const val COORDINATE_MULTIPLIER = 1048576f
 
-        /**
-         * Convert DB coordinates to double
-
-         * @param i db coordinate
-         * *
-         * @return float coordinates
-         */
         private fun coordinateToFloat(i: Int): Float {
             return i / COORDINATE_MULTIPLIER
         }
 
-        /**
-         * Convert double to db coordinates
-
-         * @param f float coordinate
-         * *
-         * @return db coordinates
-         */
         private fun coordinateToInt(f: Float): Int = coordinateToInt(f.toDouble())
 
         private fun coordinateToInt(f: Double): Int {
             return (f * COORDINATE_MULTIPLIER).roundToInt()
         }
 
-        /**
-         * Append coordinates filter in stringBuilder sql clause
-         */
         private fun createWhereFilter(
             coordinates: Coordinates,
             range: Double,
             table: String,
             stringBuilder: StringBuilder
         ) {
-            // calculate "square" of search
             val shiftY =
                 coordinates.copy(latitude = coordinates.latitude + if (coordinates.latitude > 0) -1 else 1)
             val scaleY = coordinates.distanceTo(shiftY)
@@ -292,19 +401,16 @@ class PlacemarkDao(context: Context) : AbstractDao(context) {
                 coordinates.copy(longitude = coordinates.longitude + if (coordinates.longitude > 0) -1 else 1)
             val scaleX = coordinates.distanceTo(shiftX)
 
-            // latitude
             stringBuilder.append(table).append(".latitude between ")
                 .append(coordinateToInt(coordinates.latitude - range / scaleY).toString())
                 .append(" AND ")
                 .append(coordinateToInt(coordinates.latitude + range / scaleY).toString())
 
-            // longitude
             val longitudeMin = coordinates.longitude - range / scaleX
             val longitudeMax = coordinates.longitude + range / scaleX
             stringBuilder.append(" AND (").append(table).append(".longitude between ")
                 .append(coordinateToInt(longitudeMin).toString()).append(" AND ")
                 .append(coordinateToInt(longitudeMax).toString())
-            // fix for meridian 180
             if (longitudeMin < -180.0) {
                 stringBuilder.append(" OR ").append(table).append(".longitude >=")
                     .append(coordinateToInt(longitudeMin + 360.0).toString())

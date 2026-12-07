@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?attr/colorControlHighlight">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/pinpoi_surface" />
+            <corners android:radius="22dp" />
+            <stroke android:width="0.75dp" android:color="@color/pinpoi_divider" />
+        </shape>
+    </item>
+</ripple>

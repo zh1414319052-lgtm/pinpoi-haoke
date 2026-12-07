@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_star"
+        android:icon="@drawable/ic_bookmark_border_white"
+        android:title="@string/toggle_favourite"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_share"
+        android:icon="@drawable/ic_share_white"
+        android:title="@string/share"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_edit_poi"
+        android:title="@string/action_edit_poi"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_delete_poi"
+        android:title="@string/action_delete_poi"
+        app:showAsAction="never" />
+</menu>

@@ -1,137 +1,265 @@
-﻿<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:focusable="true"
     android:focusableInTouchMode="true"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:padding="16dp">
 
-    <TextView
-        android:id="@+id/collectionNameText"
-        android:layout_width="wrap_content"
-        android:layout_height="match_parent"
-        android:textSize="22sp"
-        android:textStyle="bold"
-        tools:context="io.github.fvasco.pinpoi.PlacemarkCollectionDetailFragment" />
-
-    <Space
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/fab_margin" />
-
-    <TextView
+    <!-- Collection Status Summary Card -->
+    <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:labelFor="@+id/categoryText"
-        android:padding="@dimen/text_margin"
-        android:text="@string/category" />
-
-    <AutoCompleteTextView
-        android:id="@+id/categoryText"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:inputType="text|textCapCharacters"
-        android:padding="@dimen/text_margin"
-        android:singleLine="true" />
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:labelFor="@+id/descriptionText"
-        android:padding="@dimen/text_margin"
-        android:text="@string/description" />
-
-    <EditText
-        android:id="@+id/descriptionText"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ems="10"
-        android:inputType="textMultiLine"
-        android:padding="@dimen/text_margin"
-        tools:context="io.github.fvasco.pinpoi.PlacemarkCollectionDetailFragment" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:padding="@dimen/text_margin">
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight=".4"
-            android:labelFor="@+id/fileFormatFilterButton"
-            android:text="@string/fileFormatFilter" />
-
-        <Button
-            android:id="@+id/fileFormatFilterButton"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight=".6" />
-    </LinearLayout>
-
-    <RelativeLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_alignParentStart="true"
-            android:layout_alignParentLeft="true"
-            android:layout_centerVertical="true"
-            android:labelFor="@+id/sourceText"
-            android:padding="@dimen/text_margin"
-            android:text="@string/source" />
+        android:layout_marginBottom="12dp"
+        app:cardBackgroundColor="@color/pinpoi_surface"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp"
+        app:strokeColor="@color/pinpoi_stroke"
+        app:strokeWidth="1dp">
 
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_alignParentEnd="true"
-            android:layout_alignParentRight="true"
-            android:layout_centerVertical="true"
-            android:orientation="horizontal">
+            android:orientation="vertical"
+            android:padding="16dp">
 
-            <ImageButton
-                android:id="@+id/pasteButton"
-                android:layout_width="wrap_content"
+            <TextView
+                android:id="@+id/collectionNameText"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:contentDescription="Paste file"
-                android:onClick="pasteUrl"
-                app:srcCompat="?android:attr/actionModePasteDrawable" />
+                android:textColor="@color/pinpoi_text_primary"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                tools:context="io.github.fvasco.pinpoi.PlacemarkCollectionDetailFragment" />
 
-            <ImageButton
-                android:id="@+id/browseButton"
-                android:layout_width="wrap_content"
+            <TextView
+                android:id="@+id/poiCountText"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:contentDescription="Browse file"
-                android:onClick="openFileChooser"
-                app:srcCompat="@drawable/ic_search_white" />
+                android:layout_marginTop="6dp"
+                android:textColor="@color/pinpoi_primary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/lastUpdateText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/pinpoi_text_secondary"
+                android:textSize="13sp" />
         </LinearLayout>
-    </RelativeLayout>
+    </com.google.android.material.card.MaterialCardView>
 
-    <EditText
-        android:id="@+id/sourceText"
+    <!-- Import Source & Format Card -->
+    <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:inputType="textUri|textMultiLine"
-        android:padding="@dimen/text_margin"
-        android:singleLine="true" />
+        android:layout_marginBottom="12dp"
+        app:cardBackgroundColor="@color/pinpoi_surface"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp"
+        app:strokeColor="@color/pinpoi_stroke"
+        app:strokeWidth="1dp">
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
 
-    <TextView
-        android:id="@+id/lastUpdateText"
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:labelFor="@+id/fileFormatFilterButton"
+                android:text="@string/fileFormatFilter"
+                android:textColor="@color/pinpoi_text_secondary"
+                android:textSize="13sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/fileFormatFilterButton"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:textAllCaps="false" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:labelFor="@+id/sourceText"
+                    android:text="@string/source"
+                    android:textColor="@color/pinpoi_text_secondary"
+                    android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/pasteButton"
+                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="40dp"
+                    android:onClick="pasteUrl"
+                    android:text="@string/paste_clipboard"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/collection_source_hint">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/sourceText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textUri"
+                    android:maxLines="3" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/browseButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:minHeight="48dp"
+                android:onClick="openFileChooser"
+                android:text="@string/choose_local_file" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/pasteTextImportButton"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:minHeight="48dp"
+                android:text="@string/paste_text_import" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/addManualPoiButton"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:minHeight="48dp"
+                android:text="@string/action_add_poi" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/updateSourceButton"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:minHeight="48dp"
+                android:onClick="updatePlacemarkCollection"
+                android:text="@string/update_from_source" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Metadata Card -->
+    <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="@dimen/text_margin" />
+        app:cardBackgroundColor="@color/pinpoi_surface"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp"
+        app:strokeColor="@color/pinpoi_stroke"
+        app:strokeWidth="1dp">
 
-    <TextView
-        android:id="@+id/poiCountText"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:padding="@dimen/text_margin" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
 
-    <Space
-        android:layout_width="match_parent"
-        android:layout_height="64dp" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:labelFor="@+id/categoryText"
+                android:text="@string/category"
+                android:textColor="@color/pinpoi_text_secondary"
+                android:textSize="13sp" />
+
+            <AutoCompleteTextView
+                android:id="@+id/categoryText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/category_hint"
+                android:inputType="text"
+                android:minHeight="48dp"
+                android:singleLine="true" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:id="@+id/colorPreviewDot"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_marginEnd="10dp"
+                    android:background="@drawable/bg_color_dot" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="0.38"
+                    android:text="@string/pin_color"
+                    android:textColor="@color/pinpoi_text_secondary"
+                    android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/pinColorButton"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="0.62"
+                    android:minHeight="44dp"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="4dp"
+                android:labelFor="@+id/descriptionText"
+                android:text="@string/description"
+                android:textColor="@color/pinpoi_text_secondary"
+                android:textSize="13sp" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/description_hint">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/descriptionText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="top|start"
+                    android:inputType="textMultiLine"
+                    android:minLines="2"
+                    tools:context="io.github.fvasco.pinpoi.PlacemarkCollectionDetailFragment" />
+            </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
 </LinearLayout>

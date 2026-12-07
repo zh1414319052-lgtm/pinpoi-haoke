@@ -1,186 +1,434 @@
-<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true"
-    android:padding="@dimen/activity_vertical_margin"
+    android:background="@color/pinpoi_background"
     tools:context="io.github.fvasco.pinpoi.MainActivity">
 
-    <ScrollView
+    <!-- Top immersive interactive map viewport extending cleanly under top status bar and 24dp behind sheet top corners -->
+    <FrameLayout
+        android:id="@+id/mapContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_above="@id/bottomSheet"
+        android:layout_alignParentTop="true"
+        android:layout_marginBottom="-24dp">
+
+        <org.osmdroid.views.MapView
+            android:id="@+id/homeMapView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <!-- Floating top search capsule + 3 circular action buttons -->
+        <LinearLayout
+            android:id="@+id/floatingTopBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="6dp">
+
+            <LinearLayout
+                android:id="@+id/searchCapsule"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_floating_pill"
+                android:clickable="true"
+                android:elevation="4dp"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:onClick="onSearchAddress"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingEnd="10dp">
+
+                <ImageView
+                    android:layout_width="19dp"
+                    android:layout_height="19dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_compass_dark" />
+
+                <TextView
+                    android:id="@+id/searchCapsuleText"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="7dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/home_search_capsule_hint"
+                    android:textColor="@color/pinpoi_text_secondary"
+                    android:textSize="13.5sp" />
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/btnCollections"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_floating_circle"
+                android:contentDescription="@string/action_placemark_collections"
+                android:elevation="4dp"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_folder_dark" />
+
+            <ImageButton
+                android:id="@+id/btnAddPoi"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_floating_circle"
+                android:contentDescription="@string/action_add_poi"
+                android:elevation="4dp"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_add_dark" />
+
+            <ImageButton
+                android:id="@+id/btnOverflow"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_floating_circle"
+                android:contentDescription="@string/action_more_options"
+                android:elevation="4dp"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_more_vert_dark" />
+        </LinearLayout>
+
+        <!-- Single bottom-right circular GPS crosshair FAB above the rounded sheet -->
+        <ImageButton
+            android:id="@+id/btnGps"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="16dp"
+            android:layout_marginBottom="38dp"
+            android:background="@drawable/bg_floating_circle"
+            android:contentDescription="@string/use_gps"
+            android:elevation="6dp"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_gps_crosshair" />
+    </FrameLayout>
+
+    <!-- Bottom pure-white 24dp top-rounded Style B control sheet -->
+    <LinearLayout
+        android:id="@+id/bottomSheet"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:layout_alignParentBottom="true"
+        android:background="@drawable/bg_style_b_bottom_sheet"
+        android:clickable="true"
+        android:elevation="14dp"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:orientation="vertical"
+        android:paddingTop="10dp"
+        android:paddingBottom="14dp">
 
+        <View
+            android:layout_width="38dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:background="@drawable/bg_sheet_handle" />
+
+        <!-- Title + Warm Champagne-Gold Favourites Pill -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:orientation="vertical">
-
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchGps"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center_horizontal"
-                android:text="@string/use_gps" />
-
-            <Button
-                android:id="@+id/searchAddressButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:onClick="onSearchAddress"
-                android:text="@string/search_address" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight=".4"
-                    android:labelFor="@+id/latitudeText"
-                    android:text="@string/latitude" />
-
-                <EditText
-                    android:id="@+id/latitudeText"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight=".6"
-                    android:ems="10"
-                    android:inputType="numberSigned|numberDecimal" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight=".4"
-                    android:labelFor="@+id/longitudeText"
-                    android:text="@string/longitude" />
-
-                <EditText
-                    android:id="@+id/longitudeText"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight=".6"
-                    android:ems="10"
-                    android:inputType="numberSigned|numberDecimal" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight=".4"
-                    android:labelFor="@+id/nameFilterText"
-                    android:text="@string/name_filter" />
-
-                <EditText
-                    android:id="@+id/nameFilterText"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight=".6"
-                    android:inputType="textFilter|textCapCharacters"
-                    android:singleLine="true" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight=".4"
-                    android:labelFor="@+id/categoryButton"
-                    android:text="@string/category" />
-
-                <Button
-                    android:id="@+id/categoryButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight=".6"
-                    android:onClick="openPlacemarkCategoryChooser" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight=".4"
-                    android:labelFor="@+id/collectionButton"
-                    android:text="@string/collection" />
-
-                <Button
-                    android:id="@+id/collectionButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight=".6"
-                    android:onClick="openPlacemarkCollectionChooser" />
-            </LinearLayout>
+            android:layout_marginTop="12dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp">
 
             <TextView
-                android:id="@+id/rangeLabel"
-                android:layout_width="wrap_content"
+                android:id="@+id/homeTitle"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:paddingTop="8dp"
-                android:text="@string/search_range" />
-
-            <SeekBar
-                android:id="@+id/rangeSeek"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingTop="2dp"
-                android:paddingBottom="2dp" />
-
-            <CheckBox
-                android:id="@+id/favouriteCheck"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/only_favourite" />
-
-            <CheckBox
-                android:id="@+id/showMapCheck"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/show_map" />
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/app_name"
+                android:textColor="@color/pinpoi_text_primary"
+                android:textSize="20sp"
+                android:textStyle="bold" />
 
             <LinearLayout
-                android:id="@+id/ad_view_container"
-                android:layout_width="match_parent"
+                android:id="@+id/favPillButton"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingTop="32dp" />
+                android:layout_marginStart="10dp"
+                android:background="@drawable/bg_fav_pill"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="34dp"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp">
 
-            <Space
-                android:layout_width="match_parent"
-                android:layout_height="128dp" />
+                <TextView
+                    android:id="@+id/favPillText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:maxLines="1"
+                    android:textColor="@color/pinpoi_fav_pill_text"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
-    </ScrollView>
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/searchPlacemarkButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_margin="8dp"
-        android:onClick="onSearchPoi"
-        app:srcCompat="@drawable/ic_search_white" />
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+        <!-- Compact empty-library onboarding strip (shown only when 0 POIs exist) -->
+        <LinearLayout
+            android:id="@+id/emptyCollectionsStrip"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="18dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="18dp"
+            android:background="@drawable/bg_empty_onboarding_strip"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:minHeight="38dp"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="7dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/home_empty_strip_hint"
+                android:textColor="@color/pinpoi_text_primary"
+                android:textSize="12.5sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="@string/home_empty_strip_cta"
+                android:textColor="@color/pinpoi_primary"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Single coordinate strip (tap to edit manual lat/lon) -->
+        <LinearLayout
+            android:id="@+id/coordinateStrip"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="18dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="18dp"
+            android:background="@drawable/bg_subtle_strip"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:minHeight="40dp"
+            android:orientation="horizontal"
+            android:paddingStart="13dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:id="@+id/coordinateText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
+                android:maxLines="1"
+                android:textColor="@color/pinpoi_text_primary"
+                android:textSize="13.5sp" />
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="8dp"
+                android:contentDescription="@string/edit_coordinates"
+                android:src="@drawable/ic_edit_subtle" />
+        </LinearLayout>
+
+        <!-- Horizontal 4-chip filter bar -->
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:clipToPadding="false"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/chipCategory"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_filter_chip"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:minHeight="35dp"
+                    android:onClick="openPlacemarkCategoryChooser"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:textColor="@color/pinpoi_text_primary"
+                    android:textSize="12.5sp" />
+
+                <TextView
+                    android:id="@+id/chipCollection"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_filter_chip"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:minHeight="35dp"
+                    android:onClick="openPlacemarkCollectionChooser"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:textColor="@color/pinpoi_text_primary"
+                    android:textSize="12.5sp" />
+
+                <TextView
+                    android:id="@+id/chipRange"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_filter_chip"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:minHeight="35dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:textColor="@color/pinpoi_text_primary"
+                    android:textSize="12.5sp" />
+
+                <TextView
+                    android:id="@+id/chipMoreFilters"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_filter_chip"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:minHeight="35dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:textColor="@color/pinpoi_text_primary"
+                    android:textSize="12.5sp" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <!-- Keyword filter bar + right blue Reset action -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="18dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="18dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/nameFilterText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_subtle_strip"
+                android:hint="@string/home_keyword_hint"
+                android:imeOptions="actionSearch"
+                android:importantForAutofill="no"
+                android:inputType="textFilter"
+                android:maxLines="1"
+                android:minHeight="42dp"
+                android:paddingStart="14dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="8dp"
+                android:singleLine="true"
+                android:textColor="@color/pinpoi_text_primary"
+                android:textColorHint="@color/pinpoi_text_secondary"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/clearFiltersButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:minWidth="48dp"
+                android:minHeight="42dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="@string/home_reset_short"
+                android:textColor="@color/pinpoi_primary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Deep Ocean Blue Full-Width Pill Primary CTA -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/searchPlacemarkButton"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginStart="18dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginEnd="18dp"
+            android:elevation="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:onClick="onSearchPoi"
+            android:stateListAnimator="@null"
+            android:text="@string/search_pois_button"
+            android:textAllCaps="false"
+            android:textColor="@color/pinpoi_cta_text"
+            android:textSize="15.5sp"
+            android:textStyle="bold"
+            app:backgroundTint="@color/pinpoi_cta_bg"
+            app:cornerRadius="26dp"
+            app:icon="@drawable/ic_list_white"
+            app:iconGravity="textStart"
+            app:iconPadding="8dp"
+            app:iconSize="20dp"
+            app:iconTint="@color/pinpoi_cta_text" />
+    </LinearLayout>
+
+</RelativeLayout>

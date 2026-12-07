@@ -1,41 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     tools:context="io.github.fvasco.pinpoi.MainActivity">
     <item
-        android:id="@+id/action_placemark_collections"
-        android:title="@string/action_placemark_collections"
-        app:showAsAction="ifRoom" />
-    <item android:title="@string/menu_backup">
-        <menu>
-            <item
-                android:id="@+id/restore_backup"
-                android:title="@string/action_restore_backup"
-                app:showAsAction="never" />
-            <item
-                android:id="@+id/create_backup"
-                android:title="@string/action_create_backup"
-                app:showAsAction="never" />
-        </menu>
-    </item>
+        android:id="@+id/action_export_favourites"
+        android:title="@string/action_export_favourites" />
     <item
-        android:id="@+id/menu_debug"
-        android:title="Debug">
-        <menu>
-            <item
-                android:id="@+id/debug_create_db"
-                android:title="Use debug data (recreate DB)"
-                app:showAsAction="never" />
-            <item
-                android:id="@+id/debug_import_collection"
-                android:title="Test collection import"
-                app:showAsAction="never" />
-        </menu>
-    </item>
+        android:id="@+id/action_map_source"
+        android:title="@string/action_map_source" />
     <item
-        android:id="@+id/privacy_settings"
-        android:title="@string/privacy_settings" />
+        android:id="@+id/create_backup"
+        android:title="@string/action_create_backup" />
+    <item
+        android:id="@+id/restore_backup"
+        android:title="@string/action_restore_backup" />
+    <item
+        android:id="@+id/action_check_update"
+        android:title="@string/action_check_update" />
+    <item
+        android:id="@+id/action_about"
+        android:title="@string/action_about" />
     <item
         android:id="@+id/action_web_site"
         android:title="@string/web_site" />
+    <item
+        android:id="@+id/menu_debug"
+        android:title="Debug"
+        android:visible="false">
+        <menu>
+            <item
+                android:id="@+id/debug_create_db"
+                android:title="Use debug data (recreate DB)" />
+            <item
+                android:id="@+id/debug_import_collection"
+                android:title="Test collection import" />
+        </menu>
+    </item>
 </menu>

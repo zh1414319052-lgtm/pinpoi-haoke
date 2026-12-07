@@ -1,5 +1,7 @@
 package io.github.fvasco.pinpoi.util
 
+import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.location.Address
@@ -8,6 +10,7 @@ import android.location.Location
 import android.net.Uri
 import android.util.Log
 import io.github.fvasco.pinpoi.PlacemarkDetailActivity
+import io.github.fvasco.pinpoi.R
 import io.github.fvasco.pinpoi.model.PlacemarkBase
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -17,32 +20,26 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.Locale
 import kotlin.math.min
 
 /**
- * Location related utility
-
+ * Location related utility, including CN coordinate-corrected navigation launchers.
+ *
  * @author Francesco Vasco
  */
 class LocationUtil(private val context: Context) {
 
-    /**
-     * Store resolved address
-     */
     private val addressCache =
         LinkedHashMap<Coordinates, String>(ADDRESS_CACHE_SIZE * 2, .75f, true)
     private val addressCacheFile by lazy { File(context.cacheDir, "addressCache") }
 
-    // avoid geocoder cache to reset it on initialization error
     val geocoder: Geocoder?
         get() =
             if (Geocoder.isPresent())
-                Geocoder(context)
+                Geocoder(context, PrimaryLanguageHelper.resolveSystemPrimaryLocale())
             else null
 
-    /**
-     * Get address and call optional addressConsumer in main looper
-     */
     fun getAddressStringAsync(
         coordinates: Coordinates,
         addressConsumer: ((String?) -> Unit)
@@ -52,20 +49,19 @@ class LocationUtil(private val context: Context) {
             addressCache[coordinates]
         }
         if (addressString == null) {
+            @Suppress("DEPRECATION")
             val addresses = try {
                 geocoder?.getFromLocation(
                     coordinates.latitude.toDouble(),
                     coordinates.longitude.toDouble(),
                     1
-                )
-                    .orEmpty()
-            } catch (e: Exception) {
+                ).orEmpty()
+            } catch (_: Exception) {
                 listOf<Address>()
             }
 
             if (addresses.isNotEmpty()) {
                 addressString = toString(addresses.first())
-                // save result in cache
                 synchronized(addressCache) {
                     addressCache[coordinates] = addressString
                     saveAddressCache()
@@ -78,36 +74,141 @@ class LocationUtil(private val context: Context) {
     }
 
     /**
-     * Open external map app
-
-     * @param placemark       placemark to open
-     * *
-     * @param forceAppChooser if true show always app chooser
+     * Show a navigation target chooser supporting AutoNavi (GCJ-02), Baidu (BD-09),
+     * Tencent (GCJ-02), and generic WGS-84 / GCJ-02 geo intents.
      */
-    fun openExternalMap(placemark: PlacemarkBase, forceAppChooser: Boolean) {
+    fun showNavigationChooser(activityContext: Context, placemark: PlacemarkBase) {
+        val options = arrayOf(
+            activityContext.getString(R.string.nav_amap),
+            activityContext.getString(R.string.nav_baidu),
+            activityContext.getString(R.string.nav_tencent),
+            activityContext.getString(R.string.nav_generic_wgs84),
+            activityContext.getString(R.string.nav_generic_gcj02)
+        )
+        AlertDialog.Builder(activityContext)
+            .setTitle(R.string.nav_chooser_title)
+            .setItems(options) { dialog, which ->
+                dialog.tryDismiss()
+                when (which) {
+                    0 -> openInAmap(activityContext, placemark)
+                    1 -> openInBaiduMap(activityContext, placemark)
+                    2 -> openInTencentMap(activityContext, placemark)
+                    3 -> openGeoUri(activityContext, placemark, convertToGcj02 = false, forceAppChooser = true)
+                    4 -> openGeoUri(activityContext, placemark, convertToGcj02 = true, forceAppChooser = true)
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun openInAmap(ctx: Context, placemark: PlacemarkBase) {
+        val (gcjLat, gcjLon) = CoordinateConverter.wgs84ToGcj02(
+            placemark.coordinates.latitude.toDouble(),
+            placemark.coordinates.longitude.toDouble()
+        )
+        val encodedName = Uri.encode(placemark.name.ifBlank { "POI" })
+        val uri = Uri.parse(
+            "androidamap://viewMap?sourceApplication=PinPoi&poiname=$encodedName" +
+                "&lat=${formatCoord(gcjLat)}&lon=${formatCoord(gcjLon)}&dev=0"
+        )
+        launchMapUri(ctx, uri, ctx.getString(R.string.nav_app_amap_name))
+    }
+
+    private fun openInBaiduMap(ctx: Context, placemark: PlacemarkBase) {
+        val (bdLat, bdLon) = CoordinateConverter.wgs84ToBd09(
+            placemark.coordinates.latitude.toDouble(),
+            placemark.coordinates.longitude.toDouble()
+        )
+        val encodedName = Uri.encode(placemark.name.ifBlank { "POI" })
+        val uri = Uri.parse(
+            "baidumap://map/marker?location=${formatCoord(bdLat)},${formatCoord(bdLon)}" +
+                "&title=$encodedName&coord_type=bd09ll&src=PinPoi"
+        )
+        launchMapUri(ctx, uri, ctx.getString(R.string.nav_app_baidu_name))
+    }
+
+    private fun openInTencentMap(ctx: Context, placemark: PlacemarkBase) {
+        val (gcjLat, gcjLon) = CoordinateConverter.wgs84ToGcj02(
+            placemark.coordinates.latitude.toDouble(),
+            placemark.coordinates.longitude.toDouble()
+        )
+        val encodedName = Uri.encode(placemark.name.ifBlank { "POI" })
+        val uri = Uri.parse(
+            "qqmap://map/marker?marker=coord:${formatCoord(gcjLat)},${formatCoord(gcjLon)};title:$encodedName&referer=PinPoi"
+        )
+        launchMapUri(ctx, uri, ctx.getString(R.string.nav_app_tencent_name))
+    }
+
+    private fun launchMapUri(ctx: Context, uri: Uri, appDisplayName: String) {
         try {
-            // use simple intent (no description) for max compatibility
-            var intent =
-                Intent(
-                    Intent.ACTION_VIEW,
-                    Uri.parse("geo:${placemark.coordinates}?q=${placemark.coordinates}")
+            val intent = Intent(Intent.ACTION_VIEW, uri)
+            if (ctx !is android.app.Activity) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ctx.startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            Log.w(LocationUtil::class.java.simpleName, "App not installed: $appDisplayName", e)
+            runOnUiThread {
+                showLongToast(ctx.getString(R.string.nav_app_not_installed, appDisplayName), ctx)
+            }
+        } catch (e: Exception) {
+            Log.e(LocationUtil::class.java.simpleName, "Error launching $appDisplayName", e)
+            ctx.showToast(e)
+        }
+    }
+
+    private fun openGeoUri(
+        ctx: Context,
+        placemark: PlacemarkBase,
+        convertToGcj02: Boolean,
+        forceAppChooser: Boolean
+    ) {
+        try {
+            val (lat, lon) = if (convertToGcj02) {
+                CoordinateConverter.wgs84ToGcj02(
+                    placemark.coordinates.latitude.toDouble(),
+                    placemark.coordinates.longitude.toDouble()
                 )
+            } else {
+                placemark.coordinates.latitude.toDouble() to placemark.coordinates.longitude.toDouble()
+            }
+            val coords = "${formatCoord(lat)},${formatCoord(lon)}"
+            val query = if (placemark.name.isNotBlank()) {
+                "$coords(${Uri.encode(placemark.name)})"
+            } else {
+                coords
+            }
+            var intent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:$coords?q=$query"))
             if (forceAppChooser) {
                 intent = Intent.createChooser(intent, placemark.name)
             }
-            context.startActivity(intent)
+            if (ctx !is android.app.Activity) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ctx.startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            Log.w(PlacemarkDetailActivity::class.java.simpleName, "No external map app", e)
+            runOnUiThread { showLongToast(R.string.error_open_map, ctx) }
         } catch (e: Exception) {
             Log.e(PlacemarkDetailActivity::class.java.simpleName, "Error on map click", e)
-            context.showToast(e)
+            ctx.showToast(e)
         }
     }
+
+    /**
+     * Open external map app (kept compatible with original signature).
+     */
+    fun openExternalMap(placemark: PlacemarkBase, forceAppChooser: Boolean) {
+        openGeoUri(context, placemark, convertToGcj02 = false, forceAppChooser = forceAppChooser)
+    }
+
+    private fun formatCoord(v: Double): String = String.format(Locale.US, "%.6f", v)
 
     private fun restoreAddressCache() {
         assertDebug(Thread.holdsLock(addressCache))
         if (addressCacheFile.canRead()) {
             try {
                 DataInputStream(BufferedInputStream(FileInputStream(addressCacheFile))).use { inputStream ->
-                    // first item is entry count
                     repeat(inputStream.readShort().toInt()) {
                         val latitude = inputStream.readFloat()
                         val longitude = inputStream.readFloat()
@@ -117,10 +218,8 @@ class LocationUtil(private val context: Context) {
                 }
             } catch (e: IOException) {
                 Log.w(LocationUtil::class.java.simpleName, e)
-                //noinspection ResultOfMethodCallIgnored
                 addressCacheFile.delete()
             }
-
         }
     }
 
@@ -128,11 +227,8 @@ class LocationUtil(private val context: Context) {
         assertDebug(Thread.holdsLock(addressCache))
         try {
             DataOutputStream(BufferedOutputStream(FileOutputStream(addressCacheFile))).use { outputStream ->
-                // first item is entry count
                 outputStream.writeShort(min(ADDRESS_CACHE_SIZE, addressCache.size))
-
                 val iterator = addressCache.entries.iterator()
-                // if (ADDRESS_CACHE.size > ADDRESS_CACHE_SIZE) skip oldest entries
                 repeat(addressCache.size - ADDRESS_CACHE_SIZE) {
                     iterator.next()
                 }
@@ -146,7 +242,6 @@ class LocationUtil(private val context: Context) {
             }
         } catch (e: IOException) {
             Log.w(LocationUtil::class.java.simpleName, e)
-            //noinspection ResultOfMethodCallIgnored
             addressCacheFile.delete()
         }
     }
@@ -163,9 +258,6 @@ class LocationUtil(private val context: Context) {
             return location
         }
 
-        /**
-         * Convert an [Address] to address string
-         */
         fun toString(address: Address): String {
             val separator = ", "
             return when {
@@ -192,7 +284,7 @@ class LocationUtil(private val context: Context) {
                     else
                         stringBuilder.toString()
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    Log.w(LocationUtil::class.java.simpleName, "Failed to format address", e)
                     address.toString()
                 }
             }

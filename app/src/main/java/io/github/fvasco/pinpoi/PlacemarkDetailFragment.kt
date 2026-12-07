@@ -1,6 +1,8 @@
 package io.github.fvasco.pinpoi
 
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -12,10 +14,10 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.text.HtmlCompat
 import androidx.fragment.app.Fragment
-import com.google.android.gms.ads.AdSize
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.openlocationcode.OpenLocationCode
 import io.github.fvasco.pinpoi.dao.PlacemarkCollectionDao
@@ -23,31 +25,27 @@ import io.github.fvasco.pinpoi.dao.PlacemarkDao
 import io.github.fvasco.pinpoi.databinding.PlacemarkDetailBinding
 import io.github.fvasco.pinpoi.model.Placemark
 import io.github.fvasco.pinpoi.model.PlacemarkAnnotation
+import io.github.fvasco.pinpoi.util.DismissOnClickListener
 import io.github.fvasco.pinpoi.util.LocationUtil
-import io.github.fvasco.pinpoi.util.doAsync
-import io.github.fvasco.pinpoi.util.initAdMob
+import io.github.fvasco.pinpoi.util.PlacemarkEditorDialog
 import io.github.fvasco.pinpoi.util.isHtml
 import io.github.fvasco.pinpoi.util.showToast
 import io.github.fvasco.pinpoi.util.tryDismiss
 import java.util.concurrent.Future
 
 /**
- * A fragment representing a single Placemark detail screen.
- * This fragment is either contained in a [PlacemarkListActivity]
- * in two-pane mode (on tablets) or a [PlacemarkDetailActivity]
- * on handsets.
+ * Fragment representing a single Placemark detail screen.
  */
 class PlacemarkDetailFragment : Fragment() {
 
-    private lateinit var binding: PlacemarkDetailBinding
+    private var _binding: PlacemarkDetailBinding? = null
+    private val binding get() = _binding!!
 
-    // show coordinates
-    // show address
-    // show placemark collection details
     var placemark: Placemark? = null
         set(value) {
             saveData()
             field = value
+            val b = _binding ?: return
             Log.i(PlacemarkDetailFragment::class.java.simpleName, "open placemark ${value?.id}")
             placemarkAnnotation =
                 if (value == null) null else placemarkDao.loadPlacemarkAnnotation(value)
@@ -59,68 +57,78 @@ class PlacemarkDetailFragment : Fragment() {
                 preferences?.edit { putLong(ARG_PLACEMARK_ID, value.id) }
             }
 
-            binding.placemarkNameText.text = value?.name
-            binding.placemarkDetailText.text = when {
-                value == null -> null
-                value.description.isBlank() -> value.name
-                value.description.isHtml() ->
-                    "<p>${Html.escapeHtml(value.name)}</p>${value.description}".let { html ->
-                        Html.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT)
-                    }
-
-                else -> "${value.name}\n\n${value.description}"
+            b.placemarkNameText.text = value?.name.orEmpty()
+            if (value == null || value.description.isBlank()) {
+                b.detailCard.visibility = View.GONE
+            } else {
+                b.detailCard.visibility = View.VISIBLE
+                b.placemarkDetailText.text = if (value.description.isHtml()) {
+                    Html.fromHtml(value.description, HtmlCompat.FROM_HTML_MODE_COMPACT)
+                } else {
+                    value.description
+                }
             }
-            binding.noteText.setText(placemarkAnnotation?.note)
-            binding.coordinatesText.text =
-                if (value == null) null
-                else getString(
+
+            b.noteText.setText(placemarkAnnotation?.note.orEmpty())
+            b.coordinatesText.text = if (value == null) {
+                null
+            } else {
+                getString(
                     R.string.location,
-                    Location.convert(
-                        value.coordinates.latitude.toDouble(),
-                        Location.FORMAT_DEGREES
-                    ),
-                    Location.convert(
-                        value.coordinates.longitude.toDouble(),
-                        Location.FORMAT_DEGREES
-                    )
+                    Location.convert(value.coordinates.latitude.toDouble(), Location.FORMAT_DEGREES),
+                    Location.convert(value.coordinates.longitude.toDouble(), Location.FORMAT_DEGREES)
                 )
-            binding.plusCodeText.visibility = View.GONE
+            }
+
+            b.plusCodeText.visibility = View.GONE
             if (value != null) {
                 val plusCode = OpenLocationCode.encode(
                     value.coordinates.latitude.toDouble(),
                     value.coordinates.longitude.toDouble()
                 )
-                binding.plusCodeText.text = "Plus Code: $plusCode"
-                binding.plusCodeText.visibility = View.VISIBLE
+                b.plusCodeText.text = getString(R.string.plus_code_label, plusCode)
+                b.plusCodeText.visibility = View.VISIBLE
             }
+
             searchAddressFuture?.cancel(true)
-            binding.addressText.text = null
-            binding.addressText.visibility = View.GONE
+            b.addressText.text = null
+            b.addressText.visibility = View.GONE
             if (value != null) {
+                val targetId = value.id
                 searchAddressFuture =
-                    LocationUtil(requireContext()).getAddressStringAsync(value.coordinates) { address ->
+                    LocationUtil(requireContext().applicationContext).getAddressStringAsync(value.coordinates) { address ->
+                        val currentBinding = _binding ?: return@getAddressStringAsync
+                        if (!isAdded || placemark?.id != targetId) return@getAddressStringAsync
                         if (!address.isNullOrEmpty()) {
-                            binding.addressText.visibility = View.VISIBLE
-                            binding.addressText.text = address
+                            currentBinding.addressText.visibility = View.VISIBLE
+                            currentBinding.addressText.text = getString(R.string.address_label, address)
                         }
                     }
             }
+
             if (placemarkCollection == null) {
-                binding.collectionDescriptionTitle.visibility = View.GONE
-                binding.collectionDescriptionText.visibility = View.GONE
+                b.collectionInfoCard.visibility = View.GONE
             } else {
-                binding.collectionDescriptionTitle.visibility = View.VISIBLE
-                binding.collectionDescriptionText.visibility = View.VISIBLE
-                binding.collectionDescriptionTitle.text = placemarkCollection.name
-                binding.collectionDescriptionText.text = placemarkCollection.description
+                b.collectionInfoCard.visibility = View.VISIBLE
+                b.collectionDescriptionTitle.text = placemarkCollection.name
+                if (placemarkCollection.description.isBlank()) {
+                    b.collectionDescriptionText.visibility = View.GONE
+                } else {
+                    b.collectionDescriptionText.visibility = View.VISIBLE
+                    b.collectionDescriptionText.text = placemarkCollection.description
+                }
             }
+
+            (activity as? PlacemarkDetailActivity)?.refreshStarMenuIcon()
         }
-    val longClickListener: View.OnLongClickListener = View.OnLongClickListener {
-        LocationUtil(requireContext()).openExternalMap(placemark!!, true)
-        true
+
+    val longClickListener: View.OnLongClickListener = View.OnLongClickListener { view ->
+        onMapLongClick(view)
     }
+
     private lateinit var placemarkDao: PlacemarkDao
     private lateinit var placemarkCollectionDao: PlacemarkCollectionDao
+    private var daoOpen: Boolean = false
     private var placemarkAnnotation: PlacemarkAnnotation? = null
     private var preferences: SharedPreferences? = null
     private var searchAddressFuture: Future<Unit>? = null
@@ -130,33 +138,39 @@ class PlacemarkDetailFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        binding = PlacemarkDetailBinding.inflate(layoutInflater, container, false)
-        requireContext().initAdMob(
-            adViewContainer = binding.adViewContainer,
-            adUnitId = "ca-app-pub-9366320490821807/8666389355",
-            adSize = AdSize.LARGE_BANNER
-        )
+        _binding = PlacemarkDetailBinding.inflate(inflater, container, false)
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        preferences =
-            activity?.getSharedPreferences(
-                PlacemarkDetailFragment::class.java.simpleName,
-                Context.MODE_PRIVATE
-            )
-        placemarkDao = PlacemarkDao(requireContext())
-        placemarkCollectionDao = PlacemarkCollectionDao(requireContext())
+        preferences = activity?.getSharedPreferences(
+            PlacemarkDetailFragment::class.java.simpleName,
+            Context.MODE_PRIVATE
+        )
+        placemarkDao = PlacemarkDao(requireContext().applicationContext)
+        placemarkCollectionDao = PlacemarkCollectionDao(requireContext().applicationContext)
         placemarkDao.open()
         placemarkCollectionDao.open()
+        daoOpen = true
 
         val id = savedInstanceState?.getLong(ARG_PLACEMARK_ID)
             ?: arguments?.getLong(
-                ARG_PLACEMARK_ID, preferences?.getLong(ARG_PLACEMARK_ID, 0)
-                    ?: 0
+                ARG_PLACEMARK_ID,
+                preferences?.getLong(ARG_PLACEMARK_ID, 0) ?: 0
             ) ?: 0
         preferences?.edit { putLong(ARG_PLACEMARK_ID, id) }
+
+        binding.copyCoordinatesButton.setOnClickListener {
+            copyCurrentCoordinates()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        binding.placemarkDetailText.movementMethod = LinkMovementMethod.getInstance()
+        val id = preferences?.getLong(ARG_PLACEMARK_ID, 0) ?: 0
+        placemark = placemarkDao.getPlacemark(id)
     }
 
     override fun onPause() {
@@ -164,81 +178,122 @@ class PlacemarkDetailFragment : Fragment() {
         super.onPause()
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        placemarkDao.close()
-        placemarkCollectionDao.close()
-    }
-
-    override fun onStart() {
-        super.onStart()
-        // By default, these links will appear but not respond to user input.
-        binding.placemarkDetailText.movementMethod = LinkMovementMethod.getInstance()
-        placemark = placemarkDao.getPlacemark(preferences?.getLong(ARG_PLACEMARK_ID, 0) ?: 0)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        resetStarFabIcon(requireActivity().findViewById(R.id.fabStar)!!)
+    override fun onDestroyView() {
+        searchAddressFuture?.cancel(true)
+        saveData()
+        if (daoOpen) {
+            placemarkDao.close()
+            placemarkCollectionDao.close()
+            daoOpen = false
+        }
+        _binding = null
+        super.onDestroyView()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        placemark?.let { placemark ->
-            outState.putLong(ARG_PLACEMARK_ID, placemark.id)
+        placemark?.let { outState.putLong(ARG_PLACEMARK_ID, it.id) }
+    }
+
+    fun editCurrentPlacemark() {
+        val current = placemark ?: return
+        val ctx = context ?: return
+        saveData()
+        PlacemarkEditorDialog.showEditDialog(ctx, current) { updated ->
+            placemark = placemarkDao.getPlacemark(updated.id) ?: updated
         }
     }
 
-    fun onMapClick(view: View) {
-        placemark?.apply {
-            LocationUtil(requireContext()).openExternalMap(this, false)
-        }
+    fun confirmDeleteCurrentPlacemark(onDeleted: () -> Unit) {
+        val current = placemark ?: return
+        val ctx = context ?: return
+        AlertDialog.Builder(ctx)
+            .setTitle(R.string.action_delete_poi)
+            .setMessage(getString(R.string.delete_poi_confirm, current.name))
+            .setPositiveButton(R.string.action_delete) { dialog, _ ->
+                dialog.tryDismiss()
+                placemarkDao.deletePlacemarkById(current.id)
+                PlacemarkEditorDialog.syncCollectionCount(ctx.applicationContext, current.collectionId)
+                placemarkAnnotation = null
+                placemark = null
+                showToast(R.string.poi_deleted, ctx)
+                onDeleted()
+            }
+            .setNegativeButton(R.string.cancel, DismissOnClickListener)
+            .show()
+    }
+
+    private fun copyCurrentCoordinates() {
+        val current = placemark ?: return
+        val coordsText = current.coordinates.toString()
+        val cm = context?.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        cm.setPrimaryClip(ClipData.newPlainText(current.name, coordsText))
+        showToast(getString(R.string.coordinates_copied, coordsText), context)
+    }
+
+    fun isFlagged(): Boolean = placemarkAnnotation?.flagged == true
+
+    fun toggleFavourite() {
+        val annotation = placemarkAnnotation ?: return
+        annotation.flagged = !annotation.flagged
+        saveData()
+    }
+
+    fun onMapClick(@Suppress("UNUSED_PARAMETER") view: View) {
+        val current = placemark ?: return
+        val ctx = context ?: return
+        LocationUtil(ctx).showNavigationChooser(ctx, current)
+    }
+
+    fun onMapLongClick(@Suppress("UNUSED_PARAMETER") view: View): Boolean {
+        val current = placemark ?: return false
+        LocationUtil(requireContext()).openExternalMap(current, true)
+        return true
     }
 
     fun onShareClick(view: View) {
-        val placemark = placemark ?: return
-        val view = view ?: return
-        val places = mutableListOf<String?>(placemark.name)
-        if (placemark.description.length in 1..100)
-            places.add(placemark.description)
+        val current = placemark ?: return
+        val places = mutableListOf<String?>(current.name)
+        if (current.description.length in 1..100) {
+            places.add(current.description)
+        }
         places.add(placemarkAnnotation?.note)
-        places.add(binding.addressText.text?.toString())
-        with(placemark.coordinates) {
+        places.add(_binding?.addressText?.text?.toString())
+        with(current.coordinates) {
             places.add(this.toString())
             places.add(
-                Location.convert(latitude.toDouble(), Location.FORMAT_DEGREES)
-                        + ' '
-                        + Location.convert(longitude.toDouble(), Location.FORMAT_DEGREES)
+                Location.convert(latitude.toDouble(), Location.FORMAT_DEGREES) +
+                    ' ' +
+                    Location.convert(longitude.toDouble(), Location.FORMAT_DEGREES)
             )
             places.add(
-                Location.convert(latitude.toDouble(), Location.FORMAT_MINUTES)
-                        + ' '
-                        + Location.convert(longitude.toDouble(), Location.FORMAT_MINUTES)
+                Location.convert(latitude.toDouble(), Location.FORMAT_MINUTES) +
+                    ' ' +
+                    Location.convert(longitude.toDouble(), Location.FORMAT_MINUTES)
             )
             places.add(
-                Location.convert(latitude.toDouble(), Location.FORMAT_SECONDS)
-                        + ' '
-                        + Location.convert(longitude.toDouble(), Location.FORMAT_SECONDS)
+                Location.convert(latitude.toDouble(), Location.FORMAT_SECONDS) +
+                    ' ' +
+                    Location.convert(longitude.toDouble(), Location.FORMAT_SECONDS)
             )
             places.add(OpenLocationCode.encode(latitude.toDouble(), longitude.toDouble()))
         }
-        // remove empty lines
-        places.removeAll { it.isNullOrBlank() }
+        val cleanPlaces = places.filterNotNull().filter { it.isNotBlank() }.distinct()
+        if (cleanPlaces.isEmpty()) return
 
-        // open chooser and share
         AlertDialog.Builder(view.context)
             .setTitle(getString(R.string.share))
-            .setItems(places.toTypedArray()) { dialog, which ->
+            .setItems(cleanPlaces.toTypedArray()) { dialog, which ->
                 dialog.tryDismiss()
                 try {
-                    val text = places[which]
+                    val text = cleanPlaces[which]
                     var intent = Intent(Intent.ACTION_SEND)
                     intent.type = "text/plain"
                     intent.putExtra(Intent.EXTRA_TEXT, text)
                     intent = Intent.createChooser(intent, text)
                     requireContext().startActivity(intent)
                 } catch (e: Exception) {
-                    Log.e(PlacemarkDetailActivity::class.java.simpleName, "Error on map click", e)
+                    Log.e(PlacemarkDetailActivity::class.java.simpleName, "Error on share", e)
                     context?.showToast(e)
                 }
             }
@@ -246,37 +301,29 @@ class PlacemarkDetailFragment : Fragment() {
     }
 
     fun resetStarFabIcon(starFab: FloatingActionButton) {
-        val drawable = if (placemarkAnnotation?.flagged == true)
+        val drawable = if (placemarkAnnotation?.flagged == true) {
             R.drawable.ic_bookmark_white
-        else
+        } else {
             R.drawable.ic_bookmark_border_white
-        starFab.setImageDrawable(
-            resources.getDrawable(drawable, requireActivity().baseContext.theme)
-        )
+        }
+        starFab.setImageDrawable(ContextCompat.getDrawable(requireContext(), drawable))
     }
 
     fun onStarClick(starFab: FloatingActionButton) {
-        placemarkAnnotation?.flagged = !placemarkAnnotation!!.flagged
+        toggleFavourite()
         resetStarFabIcon(starFab)
-        doAsync {
-            saveData()
-        }
     }
 
     private fun saveData() {
-        // save previous annotation
+        if (!daoOpen) return
+        val b = _binding ?: return
         placemarkAnnotation?.apply {
-            note = binding.noteText.text.toString()
+            note = b.noteText.text?.toString().orEmpty()
             placemarkDao.update(this)
         }
     }
 
     companion object {
-        /**
-         * The fragment argument representing the item ID that this fragment
-         * represents.
-         */
         const val ARG_PLACEMARK_ID = "placemarkId"
     }
-
 }

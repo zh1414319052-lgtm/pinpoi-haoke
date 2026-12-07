@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.widget.Toast
+import io.github.fvasco.pinpoi.R
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -40,43 +41,44 @@ fun DialogInterface.tryDismiss() {
         dismiss()
     } catch (e: Exception) {
         Log.w(DialogInterface::tryDismiss.javaClass.canonicalName, "Error on dialog dismiss", e)
-        e.printStackTrace()
     }
 }
 
 fun showLongToast(text: CharSequence, context: Context?) {
     if (context == null) return
-    val toast = Toast.makeText(context, text, Toast.LENGTH_LONG)
-    toast.show()
+    Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 }
 
 fun showLongToast(resId: Int, context: Context?) {
     if (context == null) return
-    val toast = Toast.makeText(context, resId, Toast.LENGTH_LONG)
-    toast.show()
+    Toast.makeText(context, resId, Toast.LENGTH_LONG).show()
 }
 
 fun showToast(text: CharSequence, context: Context?) {
     if (context == null) return
-    val toast = Toast.makeText(context, text, Toast.LENGTH_SHORT)
-    toast.show()
+    Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 }
 
 fun showToast(resId: Int, context: Context?) {
     if (context == null) return
-    val toast = Toast.makeText(context, resId, Toast.LENGTH_SHORT)
-    toast.show()
+    Toast.makeText(context, resId, Toast.LENGTH_SHORT).show()
 }
 
 fun Context.showToast(throwable: Throwable) {
+    val detail = throwable.message?.takeIf { it.isNotBlank() } ?: throwable.javaClass.simpleName
+    val message = getString(R.string.error_generic, detail)
     runOnUiThread {
-        showLongToast(throwable.message ?: "Error ${throwable.javaClass.simpleName}", this)
+        showLongToast(message, this)
     }
 }
 
 private val uiHandler = Handler(Looper.getMainLooper())
 fun runOnUiThread(block: () -> Unit) {
-    uiHandler.post { block() }
+    if (Looper.myLooper() == Looper.getMainLooper()) {
+        block()
+    } else {
+        uiHandler.post { block() }
+    }
 }
 
 private val EXECUTOR = Executors.newCachedThreadPool()

@@ -1,14 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Base application theme. -->
-    <style name="AppTheme" parent="Theme.AppCompat.Light">
-        <!-- Customize your theme here. -->
+    <style name="AppTheme" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/pinpoi_primary</item>
+        <item name="colorPrimaryVariant">@color/pinpoi_primary_variant</item>
+        <item name="colorOnPrimary">@color/pinpoi_on_primary</item>
+        <item name="colorSecondary">@color/pinpoi_secondary</item>
+        <item name="colorSecondaryVariant">@color/pinpoi_secondary_variant</item>
+        <item name="colorOnSecondary">@color/pinpoi_on_secondary</item>
+        <item name="android:colorBackground">@color/pinpoi_background</item>
+        <item name="colorSurface">@color/pinpoi_surface</item>
+        <item name="colorOnSurface">@color/pinpoi_text_primary</item>
+        <item name="android:textColorPrimary">@color/pinpoi_text_primary</item>
+        <item name="android:textColorSecondary">@color/pinpoi_text_secondary</item>
+        <item name="android:statusBarColor">@color/pinpoi_surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 
-    <style name="AppTheme.AppBarOverlay" parent="ThemeOverlay.AppCompat.Dark.ActionBar" />
+    <style name="AppTheme.Home" parent="AppTheme">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
 
-    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.NoActionBar" />
+    <style name="AppTheme.AppBarOverlay" parent="ThemeOverlay.MaterialComponents.Light">
+        <item name="colorControlNormal">@color/pinpoi_text_primary</item>
+        <item name="android:textColorPrimary">@color/pinpoi_text_primary</item>
+        <item name="android:textColorSecondary">@color/pinpoi_text_secondary</item>
+    </style>
 
-    <style name="AppTheme.PopupOverlay" parent="ThemeOverlay.AppCompat.Light" />
+    <style name="AppTheme.PopupOverlay" parent="ThemeOverlay.MaterialComponents.Light" />
+
+    <style name="AppTheme.NoActionBar" parent="AppTheme" />
 
 </resources>

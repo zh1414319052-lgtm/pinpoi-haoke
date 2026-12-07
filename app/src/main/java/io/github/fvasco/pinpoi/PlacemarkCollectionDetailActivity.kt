@@ -1,31 +1,27 @@
 package io.github.fvasco.pinpoi
 
 import android.app.AlertDialog
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.widget.EditText
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
+import android.widget.LinearLayout
 import io.github.fvasco.pinpoi.databinding.ActivityPlacemarkcollectionDetailBinding
 import io.github.fvasco.pinpoi.util.DismissOnClickListener
+import io.github.fvasco.pinpoi.util.WindowInsetsHelper
 import io.github.fvasco.pinpoi.util.tryDismiss
 
 /**
- * An activity representing a single Placemark Collection detail screen. This
- * activity is only used narrow width devices. On tablet-size devices,
- * item details are presented side-by-side with a list of items
- * in a [PlacemarkCollectionListActivity].
+ * Activity representing a single Placemark Collection detail & import screen.
  */
-class PlacemarkCollectionDetailActivity : AppCompatActivity() {
+class PlacemarkCollectionDetailActivity : BaseActivity() {
 
-    private lateinit var binding:ActivityPlacemarkcollectionDetailBinding
+    private lateinit var binding: ActivityPlacemarkcollectionDetailBinding
 
-    private var fragment: PlacemarkCollectionDetailFragment? = null
+    private val detailFragment: PlacemarkCollectionDetailFragment?
+        get() = supportFragmentManager.findFragmentById(R.id.placemarkcollectionDetailContainer)
+            as? PlacemarkCollectionDetailFragment
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,147 +29,110 @@ class PlacemarkCollectionDetailActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         setSupportActionBar(binding.detailToolbar)
-
-        // Show the Up button in the action bar.
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        supportActionBar?.title = getString(R.string.title_placemarkcollection_detail)
 
-        // savedInstanceState is non-null when there is fragment state
-        // saved from previous configurations of this activity
-        // (e.g. when rotating the screen from portrait to landscape).
-        // In this case, the fragment will automatically be re-added
-        // to its container so we don't need to manually add it.
-        // For more information, see the Fragments API guide at:
-        //
-        // http://developer.android.com/guide/components/fragments.html
-        //
+        WindowInsetsHelper.applyTopSystemBarPadding(binding.appBar)
+        WindowInsetsHelper.applyBottomSystemBarPadding(binding.placemarkcollectionDetailContainer)
 
         if (savedInstanceState == null) {
-            // Create the detail fragment and add it to the activity
-            // using a fragment transaction.
-            val arguments = Bundle()
-            arguments.putLong(
-                PlacemarkCollectionDetailFragment.ARG_PLACEMARK_COLLECTION_ID,
-                intent.getLongExtra(
+            val arguments = Bundle().apply {
+                putLong(
                     PlacemarkCollectionDetailFragment.ARG_PLACEMARK_COLLECTION_ID,
-                    0
+                    intent.getLongExtra(
+                        PlacemarkCollectionDetailFragment.ARG_PLACEMARK_COLLECTION_ID,
+                        0
+                    )
                 )
-            )
-            fragment = PlacemarkCollectionDetailFragment().apply {
+            }
+            val fragment = PlacemarkCollectionDetailFragment().apply {
                 this.arguments = arguments
             }
             supportFragmentManager.beginTransaction()
-                .add(R.id.placemarkcollectionDetailContainer, fragment!!).commit()
+                .replace(R.id.placemarkcollectionDetailContainer, fragment)
+                .commit()
         }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        // Inflate the menu; this adds items to the action bar if it is present.
         menuInflater.inflate(R.menu.menu_collection, menu)
+        tintMenuIcons(menu)
         return true
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
+        return when (item.itemId) {
             android.R.id.home -> {
-                // This ID represents the Home or Up button. In the case of this
-                // activity, the Up button is shown. For
-                // more details, see the Navigation pattern on Android Design:
-                //
-                // http://developer.android.com/design/patterns/navigation.html#up-vs-back
-                //
-                navigateUpTo(Intent(this, PlacemarkListActivity::class.java))
-                return true
+                finish()
+                true
+            }
+
+            R.id.action_export_collection -> {
+                detailFragment?.showExportCollectionDialog()
+                true
             }
 
             R.id.action_rename -> {
                 renameCollection()
-                return true
+                true
             }
 
             R.id.action_delete -> {
                 deleteCollection()
-                return true
+                true
             }
+
+            else -> super.onOptionsItemSelected(item)
         }
-        return super.onOptionsItemSelected(item)
     }
 
-    /**
-     * @param view required for view binding
-     */
-    fun openFileChooser(view: View?) {
-        fragment?.openFileChooser()
+    fun openFileChooser(@Suppress("UNUSED_PARAMETER") view: View?) {
+        detailFragment?.openFileChooser()
     }
 
     fun pasteUrl(view: View?) {
-        fragment?.pasteUrl(view)
+        detailFragment?.pasteUrl(view)
     }
 
-    /**
-     * Update placemark collection
-     *
-     * @param view required for view binding
-     */
     fun updatePlacemarkCollection(@Suppress("UNUSED_PARAMETER") view: View?) {
-        fragment?.let { fragment ->
-            val permission = fragment.requiredPermissionToUpdatePlacemarkCollection
-            if (ContextCompat.checkSelfPermission(
-                    this,
-                    permission
-                ) == PackageManager.PERMISSION_GRANTED
-            ) {
-                fragment.updatePlacemarkCollection()
-            } else {
-                // request permission
-                ActivityCompat.requestPermissions(this, arrayOf(permission), PERMISSION_UPDATE)
-            }
-        }
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            when (requestCode) {
-                PERMISSION_UPDATE -> updatePlacemarkCollection(null)
-            }
-        }
+        detailFragment?.updatePlacemarkCollection()
     }
 
     private fun renameCollection() {
-        fragment?.let { fragment ->
-            val editText = EditText(baseContext)
-            editText.setText(fragment.placemarkCollection.name)
-            AlertDialog.Builder(this)
-                .setTitle(R.string.action_rename)
-                .setView(editText).setPositiveButton(R.string.ok) { dialog, _ ->
-                    dialog.tryDismiss()
-                    fragment.renamePlacemarkCollection(editText.text.toString())
-                }
-                .setNegativeButton(R.string.cancel, DismissOnClickListener)
-                .show()
+        val fragment = detailFragment ?: return
+        val density = resources.displayMetrics.density
+        val pad = (16 * density).toInt()
+        val editText = EditText(this).apply {
+            setText(fragment.placemarkCollection.name)
+            selectAll()
         }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(editText)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.action_rename)
+            .setView(container)
+            .setPositiveButton(R.string.ok) { dialog, _ ->
+                dialog.tryDismiss()
+                fragment.renamePlacemarkCollection(editText.text.toString().trim())
+            }
+            .setNegativeButton(R.string.cancel, DismissOnClickListener)
+            .show()
     }
 
     private fun deleteCollection() {
-        fragment?.let { fragment ->
-            AlertDialog.Builder(this)
-                .setTitle(R.string.action_delete)
-                .setMessage(R.string.delete_placemark_collection_confirm)
-                .setPositiveButton(R.string.ok) { dialog, _ ->
-                    dialog.tryDismiss()
-                    fragment.deletePlacemarkCollection()
-                    onBackPressedDispatcher.onBackPressed()
-                }
-                .setNegativeButton(R.string.cancel, DismissOnClickListener)
-                .show()
-        }
-    }
-
-    companion object {
-        private const val PERMISSION_UPDATE = 1
+        val fragment = detailFragment ?: return
+        AlertDialog.Builder(this)
+            .setTitle(R.string.action_delete)
+            .setMessage(R.string.delete_placemark_collection_confirm)
+            .setPositiveButton(R.string.ok) { dialog, _ ->
+                dialog.tryDismiss()
+                fragment.deletePlacemarkCollection()
+                finish()
+            }
+            .setNegativeButton(R.string.cancel, DismissOnClickListener)
+            .show()
     }
 }
